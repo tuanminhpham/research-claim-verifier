@@ -1,4 +1,6 @@
-import {rosterQuery, rosterReport} from "./roster.js";
+import {runIds, runOptions, runReport} from "./runs.js";
+import {provenance} from "./provenance.js";
+import {rosterQuery, rosterReplay} from "./roster.js?v=4";
 import {scenario, selfCheck} from "./verifier.js";
 import {sumoScenario, recoveryScenario, original, source, presets as tripPresets, missingIds, cutoff} from "./cases.js";
 
@@ -81,6 +83,9 @@ byId("check").onclick = () => {
 byId("export").onclick = () => {
   const k = slider.valueAsNumber;
   const result = {
+    ...provenance("edge-200", ["examples/submitted.csv", "examples/completed.csv",
+      ...(k ? ["examples/timeouts.csv"] : [])]),
+    timeoutSelection: "First " + k + " timeout rows in file order",
     experiment: "Synthetic edge scheduling, 100 submissions per algorithm",
     claimText: "A has a strictly higher on-time share than B among all submitted jobs",
     inclusiveDeadlineMs: 100,
@@ -96,6 +101,7 @@ byId("export").onclick = () => {
 
 function download(result, filename) {
   const link = document.createElement("a");
+  if (!result.replay) result = {...result, replay: "https://tuanminhpham.github.io/research-claim-verifier/" + location.search};
   link.href = URL.createObjectURL(new Blob([JSON.stringify(result, null, 2) + "\n"], {type: "application/json"}));
   link.download = filename;
   document.body.append(link);
@@ -203,6 +209,7 @@ function initTrips(params) {
         lead(state);
   }
   byId("sumo-export").onclick = () => download({
+    ...provenance("probability_by_type-flow-0", ["docs/cases.js"]),
     experiment: "SUMO probability_by_type, flow 0, illustrative grouping and cutoff",
     sourceSchedule: byId("schedule-link").href, sourceLog: byId("log-link").href,
     claimText: "The first five scheduled trips (A) have a higher on-time rate than the last five (B).",
@@ -212,8 +219,11 @@ function initTrips(params) {
     note: "Unrecorded outcomes are assumptions. Totals count logical assignments, not probabilities.",
     caption: byId("caption").textContent, ...state
   }, "sumo-" + state.mask + ".json");
-  const mask = params.get("outcomes") || "";
-  update(/^[UWL]{6}$/.test(mask) ? mask : original);
+  const mask = params.get("outcomes") ?? original;
+  if (params.getAll("outcomes").length > 1 || !/^[UWL]{6}$/.test(mask)) {
+    throw new RangeError("Choose one sequence of six U, W or L outcomes.");
+  }
+  update(mask);
 }
 
 function initRecovery(params) {
@@ -255,23 +265,22 @@ function initRecovery(params) {
   byId("up").onclick = () => update(state.onTime + 1);
   for (const button of buttons) button.onclick = () => update(Number(button.dataset.success));
   byId("mix-export").onclick = () => download({
+    ...provenance("edge-200-recovery", ["examples/submitted.csv", "examples/completed.csv", "docs/cases.js"]),
     experiment:"Alternative evidence about A's jobs 81–91. Jobs 92–100 remain unknown.",
     claimText:"A has a higher on-time share than B among all submitted jobs",
     inclusiveDeadlineMs:100, states:{W:"on time", X:"confirmed miss", L:"late", "?":"unknown"},
     jobKey:"Array position i is request i + 1. Bounds are counts out of 100.",
     exactRate:byId("rate-check").textContent, caption:byId("mix-caption").textContent, ...state
   }, "eleven-" + state.onTime + "-on-time.json");
-  const n = params.get("successes") || "";
-  update(/^(?:[0-9]|1[01])$/.test(n) ? Number(n) : 5);
+  const n = params.get("successes") ?? "5";
+  if (params.getAll("successes").length > 1 || !/^(?:[0-9]|1[01])$/.test(n)) {
+    throw new RangeError("Choose one success count between 0 and 11.");
+  }
+  update(Number(n));
 }
 
 function initRoster(params) {
   const controls = document.querySelectorAll("#roster [data-setting]");
-  const choice = {
-    source: params.get("source") === "register" ? "register" : "copied",
-    timeouts: params.get("timeouts") === "20" ? 20 : 0,
-    deadline: params.get("deadline") === "105" ? 105 : 100
-  };
   let result;
   const status = {
     omitted: ["omitted", "Omitted from list", "The copied list leaves out 20 submissions. Each outlined tile is a job missing from both the log and the proposed list."],
@@ -286,13 +295,37 @@ function initRoster(params) {
     return '<div class="batch"><b>Scheduler ' + name + '</b><span>' + included + ' of 100 IDs listed</span>' +
       '<div class="tiles" aria-hidden="true">' + tiles.join("") + '</div></div>';
   }
-  function renderRoster() {
-    result = rosterReport(choice);
-    const {deadline, audit, submitted, expected, logged} = result;
-    share(rosterQuery(result));
+  function renderRoster(edited = false) {
+    const {choice, invalid, report} = rosterReplay(params);
+    result = report;
+    if (edited) share(result ? rosterQuery(result) : params);
     for (const btn of controls) {
       btn.setAttribute("aria-pressed", String(choice[btn.dataset.setting]) === btn.value);
     }
+    byId("roster-export").disabled = !result;
+    document.querySelector("#roster .legend").hidden = !result;
+    document.querySelector("#roster .roster-map .finding").hidden = !result;
+    if (!result) {
+      const fixes = {
+        source: "Select the copied list or the register.",
+        timeouts: "Choose no timeouts or include all 20.",
+        deadline: "Choose 100 ms or 105 ms."
+      };
+      byId("coverage").textContent = "Check the shared link";
+      byId("roster-map").textContent = "Each setting needs one valid value. No default was substituted for an invalid choice.";
+      byId("roster-verdict").className = "badge withheld";
+      byId("roster-verdict").textContent = "Withheld";
+      byId("roster-basis").textContent = "No rates or ranking calculated";
+      byId("roster-bars").textContent = "";
+      byId("roster-heading").textContent = "Invalid " + invalid.map(i => i.key).join(" / ");
+      byId("roster-reason").style.overflowWrap = "anywhere";
+      byId("roster-reason").textContent = invalid.map(({key, values}) =>
+        key + " = " + values.map(v => JSON.stringify(v)).join(", ")).join(" · ");
+      byId("roster-label").textContent = "How to repair the link";
+      byId("roster-caption").textContent = invalid.map(i => fixes[i.key]).join(" ");
+      return;
+    }
+    const {deadline, audit, submitted, expected, logged} = result;
     byId("coverage").textContent = submitted + " of " + expected + " IDs listed";
     byId("roster-map").innerHTML = drawGroup("A") + drawGroup("B");
     const [key, label, detail] = status[result.jobs.find(j => j.id === "A:81").state];
@@ -316,27 +349,111 @@ function initRoster(params) {
     byId("roster-caption").textContent = result.caption ?? result.nextStep;
   }
   for (const btn of controls) btn.onclick = () => {
-    const prop = btn.dataset.setting;
-    choice[prop] = prop === "source" ? btn.value : Number(btn.value);
-    renderRoster();
+    params.set(btn.dataset.setting, btn.value);
+    renderRoster(true);
   };
-  byId("roster-export").onclick = () => download(result, "roster-" + result.submitted + "-ids-" + result.timeouts + "-timeouts-" + result.deadline + "ms.json");
+  byId("roster-export").onclick = () => {
+    if (result) download(result, "roster-" + result.submitted + "-ids-" + result.timeouts + "-timeouts-" + result.deadline + "ms.json");
+  };
   renderRoster();
 }
 
-const params = new URLSearchParams(location.search);
-const view = params.get("example") === "roster" ? "roster"
-  : params.get("example") === "eleven" ? "eleven"
-  : params.has("timeouts") || params.get("example") === "edge" ? "edge" : "sumo";
-document.querySelector('[data-view="' + view + '"]').setAttribute("aria-current","page");
-byId(view).hidden = false;
-if (view === "sumo") initTrips(params);
-if (view === "eleven") initRecovery(params);
-if (view === "edge" || view === "roster") {
-  byId("notebook").href = byId("notebook").href.replace("ANET_Claim_Audit_SUMO", "Edge-Denominator-Audit");
+function initRuns(params) {
+  const choice = runOptions(params);
+  const buttons = document.querySelectorAll("[data-run-field]");
+  const repo = "https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/runs/";
+  let result;
+  function renderPair() {
+    result = runReport(choice);
+    const {run, log} = choice;
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed", button.value === choice[button.dataset.runField]);
+    }
+    byId("run-log-title").textContent = "Completion log · " + log;
+    for (const job of result.jobs) {
+      const key = job.algorithm.toLowerCase();
+      const hit = job.elapsed_ms <= result.inclusiveDeadlineMs;
+      byId("run-time-" + key).textContent = job.elapsed_ms + " ms";
+      const cell = byId("run-hit-" + key);
+      cell.textContent = hit ? "Yes" : "No";
+      cell.dataset.hit = hit;
+    }
+    byId("run-expected").textContent = run;
+    byId("run-found").textContent = log;
+    if (result.audit) {
+      badge("run-verdict", result.audit.claim);
+      byId("run-heading").textContent = result.audit.rank + " leads in " + run;
+    } else {
+      byId("run-verdict").className = "badge withheld";
+      byId("run-verdict").textContent = "Withheld";
+      byId("run-heading").textContent = "Run ID mismatch";
+    }
+    byId("run-reason").textContent = result.reviewNote;
+    byId("run-label").textContent = result.audit ? "A defensible caption" : "What to do before publishing";
+    byId("run-caption").textContent = result.caption ?? result.nextStep;
+    byId("run-command").textContent = result.command;
+    byId("run-roster-link").href = repo + run + "-submitted.csv";
+    byId("run-log-link").href = repo + log + "-completed.csv";
+    byId("match-run").textContent = result.audit ? "Swap the log" : "Attach matching log";
+  }
+  function change(key, value) {
+    choice[key] = value;
+    share({example:"runs", ...choice});
+    renderPair();
+  }
+  for (const button of buttons) {
+    button.onclick = () => change(button.dataset.runField, button.value);
+  }
+  byId("match-run").onclick = () => {
+    change("log", result.audit ? runIds.find(id => id !== choice.run) : choice.run);
+  };
+  byId("run-export").onclick = () => download(result, choice.run + "-with-" + choice.log + ".json");
+  renderPair();
 }
-if (view === "roster") initRoster(params);
-if (view === "edge") {
-  const requested = params.get("timeouts") || "";
-  render(/^(?:[0-9]|1[0-9]|20)$/.test(requested) ? Number(requested) : 20);
+
+const params = new URLSearchParams(location.search);
+const example = params.get("example");
+const views = ["sumo", "eleven", "edge", "roster", "runs"];
+const view = views.includes(example) ? example : params.has("timeouts") ? "edge" : "sumo";
+const active = document.querySelector('[data-view="' + view + '"]');
+active.setAttribute("aria-current", "page");
+
+function openExample() {
+  if (params.getAll("example").length > 1 || (example !== null && !views.includes(example))) {
+    throw new RangeError("Choose one of the five examples above.");
+  }
+  if (view !== "roster" && view !== "runs" && params.has("deadline")) {
+    if (view === "sumo") throw new RangeError("SUMO uses a fixed cutoff of 180 seconds.");
+    if (params.getAll("deadline").length !== 1 || params.get("deadline") !== "100") {
+      throw new RangeError("This example uses a fixed deadline of 100 ms.");
+    }
+  }
+  if (view === "runs") {
+    initRuns(params);
+    byId("notebook").href = "https://github.com/tuanminhpham/research-claim-verifier/tree/main/examples/runs";
+    byId("notebook").textContent = "CSV files ↗";
+  }
+  if (view === "sumo") initTrips(params);
+  if (view === "eleven") initRecovery(params);
+  if (view === "edge" || view === "roster") {
+    byId("notebook").href = byId("notebook").href.replace("ANET_Claim_Audit_SUMO", "Edge-Denominator-Audit");
+  }
+  if (view === "roster") initRoster(params);
+  if (view === "edge") {
+    const requested = params.get("timeouts") ?? "20";
+    if (params.getAll("timeouts").length > 1 || !/^(?:[0-9]|1[0-9]|20)$/.test(requested)) {
+      throw new RangeError("Choose one timeout count between 0 and 20.");
+    }
+    render(Number(requested));
+  }
+  byId(view).hidden = false;
+}
+
+try {
+  openExample();
+} catch (error) {
+  if (!(error instanceof RangeError)) throw error;
+  byId("link-warning").textContent = error.message + " No ranking was calculated.";
+  byId("reset-link").href = active.href;
+  byId("link-error").hidden = false;
 }

@@ -1,8 +1,10 @@
 # Research Claim Verifier
 
-**Can four recorded trips establish which group of five arrived on time more often?**
+**Can a figure name the wrong winner even when every job ID matches?**
 
-A figure can reproduce the logged percentages exactly and still make an unsupported claim about the full experiment. This prototype checks a submission list against a reference register when available, verifies the deadline on timeout records and asks whether the conclusion holds for every way the missing outcomes could turn out. It separates a strict claim, **A > B**, from the question of who wins.
+Two runs use the same IDs and the same 100 ms deadline. In the first, A finishes at 100 ms and B at 101 ms. In the second, the times are reversed. Calculating the rates correctly from the wrong log reverses the conclusion. [Try swapping the logs](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-02), then choose **Attach matching log**.
+
+This prototype checks evidence for a strict claim, **A > B**, across all eligible jobs. It can check the run ID on each row, compare the submission list with an independent register and verify the deadline on timeout records. Once those checks pass, it computes exact bounds for missing outcomes and asks whether the claim holds for every allowed assignment.
 
 | Try it in the browser | What to change | Inspect the calculation |
 | --- | --- | --- |
@@ -10,8 +12,44 @@ A figure can reproduce the logged percentages exactly and still make an unsuppor
 | [Edge jobs](https://tuanminhpham.github.io/research-claim-verifier/?timeouts=20) | Compare completed jobs with all submissions as timeout evidence changes. | [Edge notebook](Edge-Denominator-Audit.ipynb) |
 | [Nine unknowns](https://tuanminhpham.github.io/research-claim-verifier/?example=eleven&successes=5) | Resolve the same 11 jobs in different ways. | [SUMO notebook, section 4](ANET_Claim_Audit_SUMO.ipynb) |
 | [180 vs 200 IDs](https://tuanminhpham.github.io/research-claim-verifier/?example=roster) | Keep the log fixed. Change the submission list, timeout evidence or audit deadline. | [Four decisions in JSON](examples/roster-decisions.json) · [Edge notebook](Edge-Denominator-Audit.ipynb) |
+| [Swapped runs](https://tuanminhpham.github.io/research-claim-verifier/?example=runs) | Keep the job IDs and deadline fixed. Change the figure or its attached log. | [Four pairings](examples/runs/decisions.json) · [Python tests](tests/test_runs.py) |
 
 The demo runs locally in the browser. Share the current URL to reproduce a setting or download the audit as JSON. [Run the checks](#reproduce-the-checks) offline with Python. No simulator, GPU or AI service is required.
+
+## Same IDs, different runs
+
+The [two submission lists and two logs](examples/runs/) each contain jobs A:1 and B:1. The figure identifies the expected run independently of the log. Each job counts as on time if its elapsed time is **at most 100 ms**.
+
+| Figure expects | Attached log | A / B elapsed | Claim A > B |
+| --- | --- | --- | --- |
+| Run 01 | [Run 01](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-01) | 100 / 101 ms | Supported |
+| Run 01 | [Run 02](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-02) | 101 / 100 ms | Withheld · wrong run |
+| Run 02 | [Run 01](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-02&log=run-01) | 100 / 101 ms | Withheld · wrong run |
+| Run 02 | [Run 02](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-02&log=run-02) | 101 / 100 ms | Contradicted |
+
+### Reproduce the swap
+
+From the repository root, ask Python to check the run named in the figure. This command deliberately exits with status 2 and prints no ranking.
+
+```bash
+python -m claim_verifier examples/runs/run-01-submitted.csv examples/runs/run-02-completed.csv --run-id run-01 --deadline 100
+```
+
+```text
+examples/runs/run-02-completed.csv:2: Run ID mismatch: expected 'run-01', found 'run-02'. Supply the original file for 'run-01'.
+```
+
+Keep the figure and deadline fixed. Retrieve the original log for that run.
+
+```bash
+python -m claim_verifier examples/runs/run-01-submitted.csv examples/runs/run-01-completed.csv --run-id run-01 --deadline 100
+```
+
+> **Corrected caption**
+>
+> In run-01, A met the 100 ms deadline on 1 of 1 jobs. B met it on 0 of 1 jobs.
+
+The [four audit reports](examples/runs/decisions.json) give the replay links, commands, input checksums and decisions. A mismatch leaves both `audit` and `caption` null. The [regression tests](tests/test_runs.py) also reproduce both opposite winners when the run labels are deliberately ignored. One job per scheduler illustrates a data mix-up. It cannot establish general performance.
 
 ## Can a completion log verify itself?
 
@@ -27,6 +65,12 @@ A researcher copies the 180 IDs in a [completion log](examples/completed.csv) in
 | [Change the deadline to 105 ms](https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&timeouts=20&deadline=105) | **Withheld.** A job still unfinished at 100 ms could finish at 103 ms. [Remove the timeout file](https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&deadline=105) to leave those outcomes unknown. |
 
 **Withheld** means an input check failed before ranking. **Insufficient evidence** means the supplied inputs passed the checks but allow multiple answers to the claim. The [four JSON summaries](examples/roster-decisions.json) include source filenames, a `replay` URL and either a defensible caption or a corrective step. **Download audit** in the demo adds all 200 jobs. A failed check sets `audit` to `null`.
+
+### Check a shared deadline
+
+[Open the 110 ms link](https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&timeouts=20&deadline=110). The fourth demo supports only `100` and `105` ms. An omitted deadline defaults to 100 ms. A supplied value that is unsupported, empty or repeated stays visible for inspection. The page withholds rates and ranking and disables download until you select a valid setting. Changing only the submission list or timeout file cannot clear a deadline error.
+
+Choose **105 ms** to see a separate warning about the 100 ms timeout file, or **100 ms** to use that evidence. The CLI accepts other valid times when the evidence applies at that deadline.
 
 ### Reproduce both input errors
 
@@ -78,7 +122,7 @@ The check rules out an unlogged success only when departure is scheduled **stric
 
 ## When the edge ranking reverses
 
-An AI-assisted analysis asks whether A finishes a strictly larger share of jobs within 100 ms than B. Its two original tests pass. Both tests use the completion log, so neither checks whether that log includes every submission.
+An AI-assisted analysis asks whether A finishes a strictly larger share of jobs within 100 ms than B. Its two original tests pass. The tests use a small fixed example and an empty input. Neither checks whether the experimental log includes every submission.
 
 A and B each receive 100 jobs. A logs 80 completions, all on time. B logs 90 on time and 10 late. A’s other 20 submissions have no completion record. The first calculation reports **80/80 vs. 90/100**. A leads among completed jobs.
 
@@ -135,6 +179,10 @@ Claim A > B: INSUFFICIENT_EVIDENCE
 
 Use `--left`, `--right` and `--deadline` to change the comparison. Times are in milliseconds. A completion exactly at the deadline counts as on time. Every timeout must carry the exact audit deadline. If evidence is missing, omit the corresponding row. If a timeout belongs to another deadline, the verifier stops before returning a ranking.
 
+### How percentages are rounded
+
+The CLI formats completed-only rates and both bounds from exact fractions. It rounds once to the nearest 0.01 percentage point, with ties to even. For 23 successes in 160 jobs, 14.375% displays as **14.38%** in all three places when every job was logged. For 1 in 160, 0.625% displays as **0.62%**. Rankings always use unrounded fractions. The Python `on_time` convenience function still returns floating-point percentages.
+
 ### Supply your own records
 
 Provide UTF-8 CSVs with the exact headers below. Each pair of algorithm and request ID identifies one submission. IDs in CSV files are case-sensitive strings, so `001` and `1` identify different requests.
@@ -145,6 +193,10 @@ Provide UTF-8 CSVs with the exact headers below. Each pair of algorithm and requ
 | [Completed](examples/completed.csv) | `algorithm,request_id,elapsed_ms` | One row per observed completion, including late ones. Required. |
 | [Timeouts](examples/timeouts.csv) | `algorithm,request_id,deadline_ms` | Independently confirmed misses at this deadline with no completion row. Optional. |
 | `--register` | `algorithm,request_id` | Authoritative list of expected submissions, independent of the completion log. Optional. |
+
+**Checking the run.** Add a leading `run_id` column to **every** CSV and specify the expected ID with `--run-id`. For example, the completion header becomes `run_id,algorithm,request_id,elapsed_ms`. Use the ID recorded independently in the figure’s protocol. Each row must match exactly, including register and timeout rows. Tagged files require the flag. Without it the original untagged format still works and no run check takes place. Never relabel records to make them pass.
+
+Elapsed times and deadlines accept finite, nonnegative ASCII decimal numbers, optionally in scientific notation. Blank values, underscores such as `1__00` and surrounding whitespace are rejected.
 
 **Migrating existing timeout files.** Two-column timeout files and Python pairs are no longer accepted. Add the deadline at which each miss was actually confirmed. For example, `A,81,100` records a miss at 100 ms. If you cannot verify the original deadline, leave the outcome unknown. Never relabel a timeout to match a new audit.
 
@@ -169,7 +221,7 @@ print(compare(confirmed))  # B
 
 Use `audit(roster, events, register=reference)` to check a roster against an independent iterable of `(algorithm, request_id)` pairs. A register mismatch, malformed timeout or different deadline raises `ValueError`.
 
-For an algorithm with **N** submitted jobs, **S** confirmed on-time jobs and **U** unknown outcomes, the on-time fraction lies in **[S/N, (S + U)/N]**. The Python implementation compares exact fractions. It allows unequal group sizes.
+For an algorithm with **N** submitted jobs, **S** confirmed on-time jobs and **U** unknown outcomes, the on-time fraction lies in **[S/N, (S + U)/N]**. The Python implementation compares exact fractions and allows unequal group sizes. The bounds assume that unknown outcomes can vary freely. If shared constraints restrict the possible assignments, check those constraints separately before interpreting the result.
 
 - `compare` returns the guaranteed winner, `TIE` for certain equality or `UNDETERMINED` when more than one ranking remains possible.
 - `verdict` checks the strict claim that the left rate exceeds the right. It returns `SUPPORTED` if the left lower bound exceeds the right upper bound, `CONTRADICTED` if the left upper bound is at most the right lower bound, and `INSUFFICIENT_EVIDENCE` otherwise.
@@ -183,11 +235,11 @@ python -m unittest discover -s tests -v
 python tests/replay_notebook.py
 ```
 
-The **44 Python tests** include 30 [audit](tests/test_verifier.py) and [command-line checks](tests/test_cli.py) plus [14 SUMO tests](tests/test_sumo.py). They cover early and inclusive cutoffs, incomplete or substituted IDs, legacy timeout rows and conflicting deadlines. The replay script executes both trusted repository notebooks and compares the outputs of every code cell with the stored results. Alternatively, open either notebook in Jupyter and choose **Run All**.
+The **53 Python tests** include 22 [audit checks](tests/test_verifier.py), 10 [CLI checks](tests/test_cli.py), 7 [run identity checks](tests/test_runs.py) and 14 [SUMO checks](tests/test_sumo.py). They cover swapped logs, mixed run labels, exact rounding, malformed times, early and inclusive cutoffs, roster substitutions and conflicting deadlines. The replay script executes both trusted repository notebooks and compares the outputs of every code cell with the stored results. Alternatively, open either notebook in Jupyter and choose **Run All**.
 
 For the exhaustive check, each algorithm receives three jobs. Each job can be on time, late, timed out or unknown. For all **4⁶ = 4,096** inputs a separate reference implementation tries every success/failure assignment for the unknown jobs. The edge notebook checks the ranking. The Python suite and browser demo also check the strict claim. This finite exercise tests the logic on small batches. It does not estimate the frequency of errors in published studies.
 
-With Node.js 22.7+ and Python on your path, run the [demo tests](tests/test_demo.mjs). They compare all 21 timeout settings with Python, repeat the 4,096-case check, and independently enumerate outcomes for all 729 SUMO control settings and all 12 ways to choose the number of successes among 11 jobs. The 729 settings allow each of six trips to be unknown, on time or missed. The 64 complete assignments allow only the last two choices. The tests also compare all **eight** source and deadline settings against the Python audit and the four CSVs, then reproduce the four published JSON summaries.
+With Node.js 22.7+ and Python on your path, run the [demo tests](tests/test_demo.mjs). They compare all 21 timeout settings with Python, repeat the 4,096-case check, and independently enumerate outcomes for all 729 SUMO control settings and all 12 ways to choose the number of successes among 11 jobs. The 729 settings allow each of six trips to be unknown, on time or missed. The 64 complete assignments allow only the last two choices. The tests also compare all **eight** source and deadline settings against the Python audit and the four CSVs, then reproduce the four published JSON summaries. They reject malformed replay links and run [all four figure/log pairings](tests/test_runs.mjs) against the Python CLI, checking the saved reports and SHA-256 digests.
 
 ```bash
 node tests/test_demo.mjs
@@ -201,7 +253,11 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## Scope and provenance
 
-The [Python verifier](claim_verifier/) checks a supplied roster and evidence. A researcher must establish the population, identifiers, deadline and observation window independently. The optional register check detects missing or extra IDs. Two lists copied from one incomplete log could still agree. The verifier cannot establish their independence or verify the origin of a recorded deadline.
+The five browser examples run on fixed teaching data. Each download includes a replay URL, a demo revision (`rcv-demo-4`), a run identifier and SHA-256 checksums of the relevant example files. The SUMO digest covers the embedded fixture in `docs/cases.js`. The report links to the upstream files at a fixed commit. For examples without a run column, the run identifier labels the fixture. Only the swapped-run example checks per-row run tags. The live site can change, so keep the JSON and the repository revision with your results.
+
+The original [edge notebook](https://github.com/tuanminhpham/research-claim-verifier/blob/982993350ec76b3634e3dfbcaf81d9f6fef32b95/Edge-Denominator-Audit.ipynb) and [SUMO notebook](https://github.com/tuanminhpham/research-claim-verifier/blob/982993350ec76b3634e3dfbcaf81d9f6fef32b95/ANET_Claim_Audit_SUMO.ipynb) are pinned to the same snapshot. The updated run check is covered by the CLI and demo tests.
+
+The [Python verifier](claim_verifier/) checks a supplied roster and evidence. A researcher must establish the population, identifiers, deadline and observation window independently. The optional register check detects missing or extra IDs. Two lists copied from one incomplete log could still agree. Matching run IDs cannot detect files that have been mislabeled. The verifier cannot establish source independence or verify the origin of a recorded deadline.
 
 The edge records are synthetic. The 48 masking examples in the SUMO notebook are teaching exercises built from 16 toy runs. They are separate from any future held-out evaluation. The SUMO grouping and caption are our illustration. The upstream test intentionally samples records.
 

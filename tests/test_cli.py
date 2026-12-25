@@ -11,10 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestCLI(unittest.TestCase):
-    def run_cli(self, *extra, submitted="examples/submitted.csv"):
+    def run_cli(self, *extra, submitted="examples/submitted.csv", completed="examples/completed.csv"):
         return subprocess.run(
-            [sys.executable, "-m", "claim_verifier", submitted,
-             "examples/completed.csv", *extra],
+            [sys.executable, "-m", "claim_verifier", submitted, completed, *extra],
             cwd=ROOT, text=True, capture_output=True,
         )
 
@@ -81,3 +80,36 @@ class TestCLI(unittest.TestCase):
         self.assertIn("all 200 IDs match", command.stdout)
         self.assertIn("unresolved: 20", command.stdout)
         self.assertIn("Claim A > B: INSUFFICIENT_EVIDENCE", command.stdout)
+
+    def test_exact_rounding_for_identical_rates(self):
+        # Both 14.375% and 0.625% are exact halfway cases. Round toward even.
+        with tempfile.TemporaryDirectory() as tmp:
+            roster = Path(tmp) / "submitted.csv"
+            log = Path(tmp) / "completed.csv"
+            keys = [(name, i) for name in "AB" for i in range(160)]
+            roster.write_text("algorithm,request_id\n" +
+                              "".join(f"{a},{i}\n" for a, i in keys), encoding="utf-8")
+            for count, expected in [(23, "14.38%"), (1, "0.62%")]:
+                with self.subTest(count=count):
+                    log.write_text("algorithm,request_id,elapsed_ms\n" +
+                                   "".join(f"{a},{i},{50 if i < count else 110}\n"
+                                           for a, i in keys), encoding="utf-8")
+                    command = self.run_cli(submitted=roster, completed=log)
+                    self.assertEqual(command.returncode, 0, command.stderr)
+                    for name in "AB":
+                        self.assertIn(
+                            f"{name} | completed only: {expected} | all submitted: "
+                            f"{count}/160 to {count}/160 ({expected} to {expected})",
+                            command.stdout)
+                    self.assertIn("Ranking: TIE", command.stdout)
+
+    def test_malformed_time_fields(self):
+        for value in ("1__00", "10_0", " 100", "100 "):
+            with self.subTest(deadline=value):
+                self.assert_withheld(self.run_cli("--deadline", value), "Invalid time")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.csv"
+            path.write_text("algorithm,request_id,elapsed_ms\nA,1,1__00\n", encoding="utf-8")
+            self.assert_withheld(self.run_cli(completed=path), "Invalid time")
+            path.write_text("algorithm,request_id,deadline_ms\nA,81,1__00\n", encoding="utf-8")
+            self.assert_withheld(self.run_cli("--timeouts", path), "Invalid timeout deadline_ms")

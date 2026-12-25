@@ -1,5 +1,6 @@
 // Fixed teaching example. tests/test_demo.mjs checks these exact keys and
 // times against the public CSV files and compares every control state to Python.
+import {provenance} from "./provenance.js";
 import {bounds, decide} from "./verifier.js";
 
 const ids = name => Array.from({length: 100}, (_, i) => name + ":" + (i + 1));
@@ -12,9 +13,24 @@ for (let i = 1; i <= 100; i++) {
   log.set("B:" + i, i <= 90 ? 100 : 110);
 }
 
+const settings = {source: ["copied", "register"], timeouts: [0, 20], deadline: [100, 105]};
+
+// Only absent parameters take defaults. Never coerce an empty, repeated or
+// unsupported value into a choice that could change a scientific conclusion.
+export function rosterReplay(params) {
+  const choice = {}, invalid = [];
+  for (const [key, options] of Object.entries(settings)) {
+    const values = params.getAll(key);
+    const selected = values.length ? options.find(v => String(v) === values[0]) : options[0];
+    if (values.length > 1 || selected === undefined) invalid.push({key, values});
+    else choice[key] = selected;
+  }
+  return {choice, invalid, report: invalid.length ? null : rosterReport(choice)};
+}
+
 export function rosterScenario({source = "copied", timeouts = 0, deadline = 100} = {}) {
-  if (!["copied", "register"].includes(source) || ![0, 20].includes(timeouts)
-      || ![100, 105].includes(deadline)) throw new RangeError("Unknown roster example setting");
+  if (!settings.source.includes(source) || !settings.timeouts.includes(timeouts)
+      || !settings.deadline.includes(deadline)) throw new RangeError("Unknown roster example setting");
 
   const proposed = new Set(source === "copied" ? log.keys() : register);
   const missing = register.filter(id => !proposed.has(id));
@@ -69,7 +85,7 @@ export function rosterReport(options) {
     const wrong = result.wrongDeadline.length > 0;
     heading = copied ? "The copied list hides 20 jobs" : "Timeout deadline mismatch";
     reason = copied ? "A’s apparent lead uses the same incomplete log twice. The independent register lists 100 jobs for A." : "";
-    if (copied && timeouts) reason += " All 20 timeout IDs fall outside the copied list."
+    if (copied && timeouts) reason += " All 20 timeout IDs fall outside the copied list.";
     if (wrong) reason += (reason ? " " : "") + "Timeouts at 100 ms cannot establish misses at 105 ms.";
     caption = copied ? "Select 200 registered IDs to check all submissions." : "";
     if (wrong) caption += (caption ? " " : "") + "Remove the 100 ms timeouts or set the deadline back to 100 ms.";
@@ -85,6 +101,9 @@ export function rosterReport(options) {
     }
   }
   return {
+    ...provenance("edge-200", ["examples/submitted.csv", "examples/completed.csv",
+      ...(source === "copied" ? ["examples/copied.csv"] : []),
+      ...(timeouts ? ["examples/timeouts.csv"] : [])]),
     experiment: "Synthetic edge scheduling, 200 registered submissions and 180 logged completions",
     claimText: "A has a strictly higher on-time rate than B across all submissions",
     replay: "https://tuanminhpham.github.io/research-claim-verifier/?" + new URLSearchParams(query),

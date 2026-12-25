@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Optional
 import xml.etree.ElementTree as ET
 
-from . import Bounds, audit, compare, verdict
+from . import Bounds, _DECIMAL, audit, compare, verdict
 
 # Scheduled departures, not the (potentially delayed) actual departures.
 _SCHEDULE = {f"0.{i}": 2 * i for i in range(10)}
@@ -28,8 +28,11 @@ def _one(root, path):
 
 
 def _number(element, field):
+    raw = element.get(field, "")
+    if not _DECIMAL.fullmatch(raw):
+        raise ValueError(f"Invalid or missing {field}")
     try:
-        value = Decimal(element.get(field, ""))
+        value = Decimal(raw)
     except InvalidOperation:
         raise ValueError(f"Invalid or missing {field}") from None
     if not value.is_finite() or value < 0:
@@ -119,11 +122,17 @@ def completion_counts(a: str, b: str) -> Counter:
     return counts
 
 
+def _cutoff(text):
+    if not text.isascii() or not text.isdecimal():
+        raise argparse.ArgumentTypeError("Expected a nonnegative integer cutoff in seconds")
+    return int(text)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Audit SUMO flow 0 by scheduled group.")
     parser.add_argument("directory", nargs="?", type=Path,
                         help="optional local directory with the two original SUMO XML files")
-    parser.add_argument("--cutoff", type=int, default=180, help="inclusive simulation second")
+    parser.add_argument("--cutoff", type=_cutoff, default=180, help="inclusive simulation second")
     args = parser.parse_args()
     try:
         schedule, arrivals = load_example(args.directory)
@@ -138,7 +147,7 @@ def main():
         lo, hi = ranges[group]
         observed = sum(key in arrivals for key in keys)
         print(f"{group}: {states}  recorded {states.count('1')}/{observed}, "
-              f"all scheduled {float(lo):.0%} to {float(hi):.0%}")
+              f"all scheduled {round(100*lo)}% to {round(100*hi)}%")
         excluded = [key for key, s in zip(keys, states) if key not in arrivals and s == "0"]
         if excluded:
             print("   Unrecorded misses scheduled after cutoff:", ", ".join(excluded))

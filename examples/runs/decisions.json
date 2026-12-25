@@ -1,0 +1,184 @@
+[
+  {
+    "demoVersion": "rcv-demo-4",
+    "runId": "run-01",
+    "inputSha256": {
+      "examples/runs/run-01-submitted.csv": "3c1fceb40060c9f963093229d78b4fb9dca7d807632e9b65752eb8e6e5d7a44b",
+      "examples/runs/run-01-completed.csv": "7aa16aa9232a791b3b6a70e7fa6b9ba0199d218f9c65b92c54277568328d54a9"
+    },
+    "experiment": "Two synthetic runs with the same IDs and opposite winners",
+    "claimText": "A met a larger share of deadlines than B in run-01.",
+    "inclusiveDeadlineMs": 100,
+    "logRunId": "run-01",
+    "jobs": [
+      {
+        "algorithm": "A",
+        "request_id": "1",
+        "run_id": "run-01",
+        "elapsed_ms": 100
+      },
+      {
+        "algorithm": "B",
+        "request_id": "1",
+        "run_id": "run-01",
+        "elapsed_ms": 101
+      }
+    ],
+    "sourceCheck": "PASSED",
+    "issues": [],
+    "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-01",
+    "command": "python -m claim_verifier examples/runs/run-01-submitted.csv examples/runs/run-01-completed.csv --run-id run-01 --deadline 100",
+    "audit": {
+      "a": {
+        "n": 1,
+        "completed": 1,
+        "late": 0,
+        "unknown": 0,
+        "timeouts": 0,
+        "low": 1,
+        "high": 1
+      },
+      "b": {
+        "n": 1,
+        "completed": 1,
+        "late": 1,
+        "unknown": 0,
+        "timeouts": 0,
+        "low": 0,
+        "high": 0
+      },
+      "rank": "A",
+      "claim": "SUPPORTED"
+    },
+    "caption": "In run-01, A met the 100 ms deadline on 1 of 1 jobs. B met it on 0 of 1 jobs.",
+    "nextStep": null,
+    "reviewNote": "Both records match run-01. A job finishing at exactly 100 ms counts as on time."
+  },
+  {
+    "demoVersion": "rcv-demo-4",
+    "runId": "run-01",
+    "inputSha256": {
+      "examples/runs/run-01-submitted.csv": "3c1fceb40060c9f963093229d78b4fb9dca7d807632e9b65752eb8e6e5d7a44b",
+      "examples/runs/run-02-completed.csv": "b30e2dd8986aad552bec2b6ed13a9f78c4cfe99dfc6ff6d1742c271bc2e3982e"
+    },
+    "experiment": "Two synthetic runs with the same IDs and opposite winners",
+    "claimText": "A met a larger share of deadlines than B in run-01.",
+    "inclusiveDeadlineMs": 100,
+    "logRunId": "run-02",
+    "jobs": [
+      {
+        "algorithm": "A",
+        "request_id": "1",
+        "run_id": "run-02",
+        "elapsed_ms": 101
+      },
+      {
+        "algorithm": "B",
+        "request_id": "1",
+        "run_id": "run-02",
+        "elapsed_ms": 100
+      }
+    ],
+    "sourceCheck": "WITHHELD",
+    "issues": [
+      "RUN_ID_MISMATCH"
+    ],
+    "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-02",
+    "command": "python -m claim_verifier examples/runs/run-01-submitted.csv examples/runs/run-02-completed.csv --run-id run-01 --deadline 100",
+    "audit": null,
+    "caption": null,
+    "nextStep": "Withhold the comparison until the original run-01 log is attached.",
+    "reviewNote": "The figure calls for run-01, but the completion log belongs to run-02. Matching job IDs and deadlines cannot establish which run produced the figure."
+  },
+  {
+    "demoVersion": "rcv-demo-4",
+    "runId": "run-02",
+    "inputSha256": {
+      "examples/runs/run-02-submitted.csv": "056a6ebd6aebc985bd12e0c323053c22ff8e2d75374f38a2f0b6a8b73f6e3cd3",
+      "examples/runs/run-01-completed.csv": "7aa16aa9232a791b3b6a70e7fa6b9ba0199d218f9c65b92c54277568328d54a9"
+    },
+    "experiment": "Two synthetic runs with the same IDs and opposite winners",
+    "claimText": "A met a larger share of deadlines than B in run-02.",
+    "inclusiveDeadlineMs": 100,
+    "logRunId": "run-01",
+    "jobs": [
+      {
+        "algorithm": "A",
+        "request_id": "1",
+        "run_id": "run-01",
+        "elapsed_ms": 100
+      },
+      {
+        "algorithm": "B",
+        "request_id": "1",
+        "run_id": "run-01",
+        "elapsed_ms": 101
+      }
+    ],
+    "sourceCheck": "WITHHELD",
+    "issues": [
+      "RUN_ID_MISMATCH"
+    ],
+    "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-02&log=run-01",
+    "command": "python -m claim_verifier examples/runs/run-02-submitted.csv examples/runs/run-01-completed.csv --run-id run-02 --deadline 100",
+    "audit": null,
+    "caption": null,
+    "nextStep": "Withhold the comparison until the original run-02 log is attached.",
+    "reviewNote": "The figure calls for run-02, but the completion log belongs to run-01. Matching job IDs and deadlines cannot establish which run produced the figure."
+  },
+  {
+    "demoVersion": "rcv-demo-4",
+    "runId": "run-02",
+    "inputSha256": {
+      "examples/runs/run-02-submitted.csv": "056a6ebd6aebc985bd12e0c323053c22ff8e2d75374f38a2f0b6a8b73f6e3cd3",
+      "examples/runs/run-02-completed.csv": "b30e2dd8986aad552bec2b6ed13a9f78c4cfe99dfc6ff6d1742c271bc2e3982e"
+    },
+    "experiment": "Two synthetic runs with the same IDs and opposite winners",
+    "claimText": "A met a larger share of deadlines than B in run-02.",
+    "inclusiveDeadlineMs": 100,
+    "logRunId": "run-02",
+    "jobs": [
+      {
+        "algorithm": "A",
+        "request_id": "1",
+        "run_id": "run-02",
+        "elapsed_ms": 101
+      },
+      {
+        "algorithm": "B",
+        "request_id": "1",
+        "run_id": "run-02",
+        "elapsed_ms": 100
+      }
+    ],
+    "sourceCheck": "PASSED",
+    "issues": [],
+    "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-02&log=run-02",
+    "command": "python -m claim_verifier examples/runs/run-02-submitted.csv examples/runs/run-02-completed.csv --run-id run-02 --deadline 100",
+    "audit": {
+      "a": {
+        "n": 1,
+        "completed": 1,
+        "late": 1,
+        "unknown": 0,
+        "timeouts": 0,
+        "low": 0,
+        "high": 0
+      },
+      "b": {
+        "n": 1,
+        "completed": 1,
+        "late": 0,
+        "unknown": 0,
+        "timeouts": 0,
+        "low": 1,
+        "high": 1
+      },
+      "rank": "B",
+      "claim": "CONTRADICTED"
+    },
+    "caption": "In run-02, B met the 100 ms deadline on 1 of 1 jobs. A met it on 0 of 1 jobs.",
+    "nextStep": null,
+    "reviewNote": "Both records match run-02. A job finishing at exactly 100 ms counts as on time."
+  }
+]

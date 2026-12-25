@@ -1,5 +1,6 @@
 """Verify strict on-time rate comparisons against a roster of submitted jobs."""
 
+import re
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
@@ -13,10 +14,16 @@ Bounds = dict[str, tuple[Fraction, Fraction]]
 
 __all__ = ["on_time", "audit", "compare", "verdict"]
 
+# Decimal() also accepts underscores and whitespace, even in "1__00".
+_DECIMAL = re.compile(r"[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?")
+
 
 def _milliseconds(value: Milliseconds) -> Decimal:
+    text = str(value)
+    if not _DECIMAL.fullmatch(text):
+        raise ValueError(f"Invalid time in milliseconds: {value!r}")
     try:
-        number = Decimal(str(value))
+        number = Decimal(text)
     except InvalidOperation:
         raise ValueError(f"Invalid time in milliseconds: {value!r}") from None
     if not number.is_finite() or number < 0:
@@ -36,14 +43,19 @@ def _job(algorithm: str, request_id: Union[str, int]) -> Job:
     return algorithm, request_id
 
 
-def on_time(events: Iterable[Completion], deadline: Milliseconds = 100) -> dict[str, float]:
-    """Baseline percentage among completed jobs only. Assumes a clean log."""
+def _completion_rates(events: Iterable[Completion], deadline: Milliseconds) -> dict[str, Fraction]:
+    """Exact on-time proportions among completed jobs only."""
     limit = _milliseconds(deadline)
     totals, timely = Counter(), Counter()
     for name, _, delay in events:
         totals[name] += 1
         timely[name] += _milliseconds(delay) <= limit
-    return {name: 100 * timely[name] / n for name, n in totals.items()}
+    return {name: Fraction(timely[name], n) for name, n in totals.items()}
+
+
+def on_time(events: Iterable[Completion], deadline: Milliseconds = 100) -> dict[str, float]:
+    """Baseline percentage among completed jobs only. Assumes a clean log."""
+    return {name: float(100 * rate) for name, rate in _completion_rates(events, deadline).items()}
 
 
 def _keys(rows: Iterable[Job], source: str) -> set[Job]:

@@ -119,6 +119,10 @@ class SumoAuditTests(unittest.TestCase):
                                 capture_output=True, text=True, check=True)
         self.assertIn("64 possible assignments", result.stdout)
         self.assertIn("Claim A > B: INSUFFICIENT_EVIDENCE", result.stdout)
+        invalid = subprocess.run([sys.executable, "-m", "claim_verifier.sumo", "--cutoff", "1_80"],
+                                 cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True)
+        self.assertEqual(invalid.returncode, 2)
+        self.assertEqual(invalid.stdout, "")
 
 
 class SumoXmlTests(unittest.TestCase):
@@ -154,7 +158,7 @@ class SumoXmlTests(unittest.TestCase):
 
     def test_reject_duplicate_foreign_or_changed_records(self):
         for old, new in [('0.7', '0.2'), ('0.7', '1.7'), ('195.00', '194.99'),
-                         ('195.00', 'NaN'), ('arrival="195.00"', ''), ('t1', 't2')]:
+                         ('195.00', '1__95.00'), ('195.00', 'NaN'), ('arrival="195.00"', ''), ('t1', 't2')]:
             with self.subTest(new=new):
                 self.trips.write_text(self.trip_xml.replace(old, new), encoding="utf-8")
                 with self.assertRaises(ValueError):

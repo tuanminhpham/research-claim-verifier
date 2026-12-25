@@ -2,7 +2,7 @@
 import {strict as assert} from "node:assert";
 import {execFileSync} from "node:child_process";
 import {readFileSync} from "node:fs";
-import {rosterReport} from "../docs/roster.js";
+import {rosterReport, rosterReplay} from "../docs/roster.js";
 import {scenario, selfCheck} from "../docs/verifier.js";
 import {sumoScenario, recoveryScenario} from "../docs/cases.js";
 
@@ -166,3 +166,37 @@ assert.deepEqual(published, [
   return summary;
 }));
 console.log("All 8 roster settings agree with Python and the CSVs. Four published decisions reproduced.");
+
+// Shared links must never silently substitute a default for supplied evidence.
+for (const [options] of fixture.cases) {
+  const report = rosterReport(options);
+  const replay = rosterReplay(new URL(report.replay).searchParams);
+  assert.deepEqual(replay, {choice: options, invalid: [], report});
+}
+for (const query of [
+  "deadline=110", "deadline=", "deadline", "deadline=100&deadline=105", "deadline=100&deadline=100",
+  "deadline=105ms", "deadline=1e2", "deadline=1__00", "deadline=%20100", "deadline=100.0",
+  "source=unknown", "source=", "source=copied&source=register",
+  "timeouts=10", "timeouts=", "timeouts=0&timeouts=20"
+]) {
+  const params = new URLSearchParams(query);
+  const before = params.toString(), key = params.keys().next().value;
+  const {choice, invalid, report} = rosterReplay(params);
+  assert.deepEqual(invalid, [{key, values: params.getAll(key)}], query);
+  assert.equal(key in choice, false, query);
+  assert.equal(report, null, query);
+  assert.equal(params.toString(), before, query);
+}
+const link = new URLSearchParams("example=roster&source=register&timeouts=20&deadline=110");
+assert.equal(rosterReplay(link).report, null);
+link.set("timeouts", "0");
+assert.equal(rosterReplay(link).report, null);
+link.set("deadline", "105");
+assert.equal(rosterReplay(link).report.audit.claim, "INSUFFICIENT_EVIDENCE");
+link.set("timeouts", "20");
+assert.equal(rosterReplay(link).report.sourceCheck, "WITHHELD");
+link.set("deadline", "100");
+assert.equal(rosterReplay(link).report.audit.claim, "CONTRADICTED");
+console.log("Roster links preserve valid settings and block unsupported, blank or repeated inputs until repaired.");
+
+await import("./test_runs.mjs");
