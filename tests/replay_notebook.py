@@ -1,34 +1,40 @@
-"""Replay this repository's trusted, Python-only notebook without Jupyter."""
+"""Replay the two trusted repository notebooks offline without Jupyter."""
 
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
+import sys
 
-NOTEBOOK = Path(__file__).resolve().parents[1] / "Edge-Denominator-Audit.ipynb"
+ROOT = Path(__file__).resolve().parents[1]
+NOTEBOOKS = ("Edge-Denominator-Audit.ipynb", "ANET_Claim_Audit_SUMO.ipynb")
 
 
-def main():
-    notebook = json.loads(NOTEBOOK.read_text(encoding="utf-8"))
+def replay(name):
+    notebook = json.loads((ROOT / name).read_text(encoding="utf-8"))
     namespace = {"__name__": "__main__"}
     checked = 0
     for index, cell in enumerate(notebook["cells"], start=1):
         if cell["cell_type"] != "code":
             continue
-        source = "".join(cell["source"])
-        code = compile(source, f"{NOTEBOOK.name} cell {index}", "exec")
+        label = f"{name} cell {index}"
+        code = compile("".join(cell["source"]), label, "exec")
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             exec(code, namespace)
         expected = "".join("".join(item["text"]) for item in cell["outputs"])
         if output.getvalue() != expected:
-            raise AssertionError(f"Cell {index}: expected {expected!r}, saw {output.getvalue()!r}")
+            raise AssertionError(f"{label}: expected {expected!r}, saw {output.getvalue()!r}")
         print(expected, end="")
         checked += 1
     if not checked:
-        raise AssertionError("No Python cells found")
-    print(f"{checked} notebook cells reproduced their recorded outputs.")
+        raise AssertionError(f"No Python cells found in {name}")
+    print(f"{name} reproduced all {checked} code cells.\n")
 
 
 if __name__ == "__main__":
-    main()
+    os.chdir(ROOT)
+    sys.path.insert(0, str(ROOT))
+    for notebook_name in NOTEBOOKS:
+        replay(notebook_name)
