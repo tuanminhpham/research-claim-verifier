@@ -1,4 +1,4 @@
-"""Replay the two trusted repository notebooks offline without Jupyter."""
+"""Replay the three trusted repository notebooks offline without Jupyter."""
 
 import contextlib
 import io
@@ -8,7 +8,11 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-NOTEBOOKS = ("Edge-Denominator-Audit.ipynb", "ANET_Claim_Audit_SUMO.ipynb")
+NOTEBOOKS = (
+    "Edge-Denominator-Audit.ipynb",
+    "ANET_Claim_Audit_SUMO.ipynb",
+    "Joint-Caption-Consistency.ipynb",
+)
 
 
 def replay(name):
@@ -19,7 +23,8 @@ def replay(name):
         if cell["cell_type"] != "code":
             continue
         label = f"{name} cell {index}"
-        code = compile("".join(cell["source"]), label, "exec")
+        # Keep notebook assertions active even when the interpreter uses -O.
+        code = compile("".join(cell["source"]), label, "exec", optimize=0)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             exec(code, namespace)

@@ -1,22 +1,20 @@
 // The log is chosen independently of the run named in the figure's protocol.
 // tests/test_runs.mjs verifies the four pairings against the actual CSVs and CLI.
 import {bounds, decide} from "./verifier.js";
-import {provenance} from "./provenance.js";
+import {validateKeys} from "./params.js?v=5";
+import {provenance} from "./provenance.js?v=5";
 
 export const runIds = ["run-01", "run-02"];
 const elapsed = {"run-01": [100, 101], "run-02": [101, 100]};
 const deadline = 100;
 
 export function runOptions(params) {
+  validateKeys(params, "runs");
   function read(key, fallback) {
     const values = params.getAll(key);
     if (!values.length) return fallback;
     if (values.length === 1 && runIds.includes(values[0])) return values[0];
     throw new RangeError("Choose one run-01 or run-02 value for " + key + ".");
-  }
-  if (params.has("deadline") && (params.getAll("deadline").length !== 1 ||
-      params.get("deadline") !== String(deadline))) {
-    throw new RangeError("This example uses a fixed deadline of 100 ms.");
   }
   return {run: read("run", "run-01"), log: read("log", "run-02")};
 }

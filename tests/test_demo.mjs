@@ -81,7 +81,21 @@ console.log("All 729 SUMO states agree with enumeration of compatible trips.");
 const nineUnknown = words("WL", 9);
 for (let k = 0; k <= 11; k++) {
   const pairs = nineUnknown.map(s => [80 + k + wins(s), 90]);
-  checkCases("recovered on time: " + k, recoveryScenario(k), 100, pairs);
+  const recovery = recoveryScenario(k);
+  checkCases("recovered on time: " + k, recovery, 100, pairs);
+  assert.equal(recovery.jobsA.join(""), "W".repeat(80) + "R".repeat(k) + "M".repeat(11-k) + "?".repeat(9));
+  assert.equal(recovery.jobsB.join(""), "W".repeat(90) + "L".repeat(10));
+  for (const group of [recovery.a, recovery.b]) {
+    assert.equal(group.confirmedTimeouts, 0);
+    assert.equal(group.loggedCompletions, group.loggedOnTime + group.loggedLate);
+    assert.equal(group.low, group.loggedOnTime + group.recoveredOnTime);
+    assert.equal(group.confirmedDeadlineMisses, group.loggedLate + group.recoveredMisses);
+    assert.equal(group.low + group.confirmedDeadlineMisses + group.unknown, 100);
+  }
+  assert.deepEqual([recovery.a.loggedCompletions, recovery.a.loggedLate,
+    recovery.a.recoveredOnTime, recovery.a.recoveredMisses], [80, 0, k, 11-k]);
+  assert.deepEqual([recovery.b.loggedCompletions, recovery.b.loggedLate,
+    recovery.b.recoveredOnTime, recovery.b.recoveredMisses], [100, 10, 0, 0]);
 }
 for (const k of [-1, 0.5, 12, NaN]) assert.throws(() => recoveryScenario(k), RangeError);
 console.log("All 12 recovery settings agree with the 512 assignments of nine unknown outcomes.");
@@ -199,4 +213,8 @@ link.set("deadline", "100");
 assert.equal(rosterReplay(link).report.audit.claim, "CONTRADICTED");
 console.log("Roster links preserve valid settings and block unsupported, blank or repeated inputs until repaired.");
 
+await import("./test_params.mjs");
 await import("./test_runs.mjs");
+
+await import("./test_joint.mjs");
+await import("./test_page.mjs");

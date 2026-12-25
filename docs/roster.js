@@ -1,6 +1,7 @@
 // Fixed teaching example. tests/test_demo.mjs checks these exact keys and
 // times against the public CSV files and compares every control state to Python.
-import {provenance} from "./provenance.js";
+import {validateKeys} from "./params.js?v=5";
+import {provenance} from "./provenance.js?v=5";
 import {bounds, decide} from "./verifier.js";
 
 const ids = name => Array.from({length: 100}, (_, i) => name + ":" + (i + 1));
@@ -18,6 +19,7 @@ const settings = {source: ["copied", "register"], timeouts: [0, 20], deadline: [
 // Only absent parameters take defaults. Never coerce an empty, repeated or
 // unsupported value into a choice that could change a scientific conclusion.
 export function rosterReplay(params) {
+  validateKeys(params, "roster");
   const choice = {}, invalid = [];
   for (const [key, options] of Object.entries(settings)) {
     const values = params.getAll(key);

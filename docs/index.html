@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123c3d">
-  <meta name="description" content="Test a claim with incomplete records. Explore SUMO trips, edge jobs, missing records, mismatched deadlines and swapped runs.">
+  <meta name="description" content="Test a claim with incomplete records. Explore SUMO trips, edge jobs, missing records, swapped runs and joint caption consistency.">
   <title>Research Claim Verifier · ANET Lab</title>
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
-  <link rel="stylesheet" href="./style.css?v=4">
-  <script type="module" src="./app.js?v=4"></script>
+  <link rel="stylesheet" href="./style.css?v=5">
+  <script type="module" src="./app.js?v=5"></script>
 </head>
 <body>
 <header>
@@ -27,6 +27,7 @@
     <a href="?example=eleven&amp;successes=5" data-view="eleven"><span>03</span> Nine unknowns</a>
     <a href="?example=roster" data-view="roster"><span>04</span> 180 vs 200 IDs</a>
     <a href="?example=runs" data-view="runs"><span>05</span> Swapped runs</a>
+    <a href="?example=joint&amp;n=1999&amp;digits=1" data-view="joint"><span>06</span> Joint caption</a>
   </nav>
   <noscript>Open the notebook above for the complete results or enable JavaScript to explore the cases.</noscript>
   <section class="panel" id="link-error" role="alert" hidden>
@@ -382,6 +383,85 @@
           <p>These two synthetic runs use one job per scheduler. The ranking describes only the selected run. It says nothing about which scheduler is faster in general.</p>
         </div>
       </details>
+    </div>
+  </div>
+  <div id="joint" hidden>
+    <div class="intro">
+      <div class="kicker"><span class="pulse"></span> ANET LAB · PTIT <span class="slash">/</span> JOINT CAPTION CONSISTENCY</div>
+      <h1>Can all three claims be true together?</h1>
+      <p>Each scheduler has two jobs with unknown outcomes. Every other job met its deadline. Check this caption against the same four missing outcomes.</p>
+    </div>
+    <section class="evidence joint-controls" aria-label="Experiment settings">
+      <fieldset>
+        <legend>Jobs per scheduler</legend>
+        <div class="presets">
+          <button data-jobs="1999">1,999</button><button data-jobs="2000">2,000</button>
+          <label for="joint-n">Custom</label>
+          <input id="joint-n" type="number" inputmode="numeric" min="2" max="1000000" step="1" required value="1999" aria-describedby="joint-error" aria-label="Custom number of jobs per scheduler">
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Printed precision</legend>
+        <div class="presets">
+          <button data-digits="0">100%</button><button data-digits="1">100.0%</button><button data-digits="2">100.00%</button>
+        </div>
+      </fieldset>
+      <p id="joint-error" role="alert" hidden>Enter a whole number from 2 to 1,000,000 without spaces or commas.</p>
+    </section>
+    <div id="joint-results">
+      <div class="comparison joint-pair">
+        <section class="panel audit joint-review" aria-label="Caption review" aria-live="polite">
+          <div class="kicker">CAPTION UNDER REVIEW</div>
+          <blockquote id="joint-claim"></blockquote>
+          <div id="joint-clauses" role="group" aria-label="Choose which condition to highlight">
+            <button data-clause="ranking">A leads B <span></span></button>
+            <button data-clause="rate_a"><b id="joint-a-label"></b><span></span></button>
+            <button data-clause="rate_b"><b id="joint-b-label"></b><span></span></button>
+            <button data-clause="joint">All three together <span></span></button>
+          </div>
+          <div class="finding">
+            <h3 id="joint-verdict"></h3>
+            <p id="joint-reason"></p>
+          </div>
+        </section>
+        <section class="panel original joint-map" aria-labelledby="joint-map-title">
+          <div class="kicker">FOUR UNKNOWN JOBS · 16 ASSIGNMENTS</div>
+          <div class="result-line"><h2 id="joint-map-title"></h2><strong id="joint-total"></strong></div>
+          <p class="joint-key">Rows show A, columns show B. <b>+</b> means on time and <b>−</b> means a miss. A check mark means the selected condition holds.</p>
+          <table id="joint-grid" aria-label="Assignments of two missing outcomes per scheduler"></table>
+          <div class="joint-detail" aria-live="polite">
+            <div id="joint-detail-a"></div><div id="joint-detail-b"></div>
+            <strong id="joint-detail-result"></strong>
+          </div>
+        </section>
+      </div>
+      <section class="caption-row">
+        <div><h3>A defensible caption</h3><p id="joint-revision"></p></div>
+        <button class="export" id="joint-export"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2v11m-5-5 5 5l5-5M3 13v4h14v-4"/></svg>Download audit <small>JSON</small></button>
+      </section>
+      <div class="study">
+        <details>
+          <summary>Why does one extra job matter?</summary>
+          <div class="inside">
+            <p>With one miss in 1,999 jobs the rate is about 99.949975%, which prints as 99.9%. With one miss in 2,000 jobs it is exactly 99.95%, which rounds to 100.0% when ties go to the even digit. Compare the two presets at one decimal place.</p>
+            <p>Each tile represents one way to resolve four missing outcomes. Two tiles can give identical counts if different jobs miss their deadlines. The counts describe logical possibilities. Each missing outcome can vary freely.</p>
+            <p>Replay the current settings from the repository root. The Python checker derives admissible integer counts directly and the notebook enumerates all assignments.</p>
+            <pre><code id="joint-command"></code></pre>
+            <div class="sources">
+              <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/Joint-Caption-Consistency.ipynb">Independent notebook ↗</a>
+              <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/claim_verifier/joint.py">Python checker ↗</a>
+            </div>
+          </div>
+        </details>
+        <details>
+          <summary>Can 80.2% be impossible inside an 80–80.4% range?</summary>
+          <div class="inside">
+            <p>In a separate example A has 200 successes, 49 misses and one unknown. Double every count and the range stays the same. With 250 jobs A can reach 200 or 201 successes. With 500 jobs it can reach 400, 401 or 402. B is known to be at 90% and leads in either case.</p>
+            <table class="run-table"><thead><tr><th scope="col">Printed rate for A</th><th scope="col">250 jobs</th><th scope="col">500 jobs</th></tr></thead><tbody id="joint-rates"></tbody></table>
+            <p>All, some or none of the attainable counts round to the printed rate. Only the second batch allows 401/500 = 80.2%. The caption can retain B’s lead and report A at 80% to the nearest whole percent.</p>
+          </div>
+        </details>
+      </div>
     </div>
   </div>
 </main>

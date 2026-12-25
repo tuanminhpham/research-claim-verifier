@@ -1,10 +1,12 @@
 # Research Claim Verifier
 
-**Can a figure name the wrong winner even when every job ID matches?**
+**Can every part of a figure caption be possible while the whole caption is impossible?**
 
-Two runs use the same IDs and the same 100 ms deadline. In the first, A finishes at 100 ms and B at 101 ms. In the second, the times are reversed. Calculating the rates correctly from the wrong log reverses the conclusion. [Try swapping the logs](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-02), then choose **Attach matching log**.
+> A met a higher share of deadlines than B. Both rates rounded to 100.0%.
 
-This prototype checks evidence for a strict claim, **A > B**, across all eligible jobs. It can check the run ID on each row, compare the submission list with an independent register and verify the deadline on timeout records. Once those checks pass, it computes exact bounds for missing outcomes and asks whether the claim holds for every allowed assignment.
+[Try 1,999 jobs per scheduler](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=1999&digits=1), then switch to [2,000](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=2000&digits=1). Each group has two missing outcomes. Every recorded job was on time. In both batches, each statement can hold on its own. Only the second batch allows all three statements to hold together.
+
+This prototype checks what experiment records justify. It can check run IDs, compare submissions with an independent register and check the deadline on timeout records. Given verified counts, it can test whether a ranking and two printed percentages describe the **same** outcomes. All calculations run locally.
 
 | Try it in the browser | What to change | Inspect the calculation |
 | --- | --- | --- |
@@ -13,10 +15,61 @@ This prototype checks evidence for a strict claim, **A > B**, across all eligibl
 | [Nine unknowns](https://tuanminhpham.github.io/research-claim-verifier/?example=eleven&successes=5) | Resolve the same 11 jobs in different ways. | [SUMO notebook, section 4](ANET_Claim_Audit_SUMO.ipynb) |
 | [180 vs 200 IDs](https://tuanminhpham.github.io/research-claim-verifier/?example=roster) | Keep the log fixed. Change the submission list, timeout evidence or audit deadline. | [Four decisions in JSON](examples/roster-decisions.json) · [Edge notebook](Edge-Denominator-Audit.ipynb) |
 | [Swapped runs](https://tuanminhpham.github.io/research-claim-verifier/?example=runs) | Keep the job IDs and deadline fixed. Change the figure or its attached log. | [Four pairings](examples/runs/decisions.json) · [Python tests](tests/test_runs.py) |
+| [Joint Caption Consistency](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=1999&digits=1) | Change the sample size or printed precision. Inspect all 16 assignments. | [Joint notebook](Joint-Caption-Consistency.ipynb) · [Two JSON reports](examples/joint-decisions.json) |
 
 The demo runs locally in the browser. Share the current URL to reproduce a setting or download the audit as JSON. [Run the checks](#reproduce-the-checks) offline with Python. No simulator, GPU or AI service is required.
 
+## Joint Caption Consistency
+
+Select a single statement or **All three together**. Each tile gives one assignment of the four unknown outcomes. Select any tile to see the exact counts, printed rates and ranking. The demo ranks unrounded fractions and rounds each percentage once, with ties to even.
+
+| Jobs each | With one miss | What would make both rates print as 100.0%? | Full caption |
+| ---: | --- | --- | --- |
+| 1,999 | 1,998/1,999 ≈ 99.949975% | Both groups must be perfect, forcing a tie. | **Impossible** · 0/16 |
+| 2,000 | 1,999/2,000 = 99.95% | Each group may miss at most one job. A can finish 2,000 on time while B finishes 1,999. | **Possible, unverified** · 2/16 |
+
+The two matching assignments differ in which of B’s jobs missed its deadline. They give one pair of counts. These counts describe possibilities, without assigning probabilities. **The available records establish no winner in either batch.** A defensible caption for both is “Both rates round to 100% at whole-percent precision. The exact ranking remains unresolved.”
+
+### Reproduce the joint check
+
+Run these commands from the repository root. The [standalone notebook](Joint-Caption-Consistency.ipynb) enumerates all 16 assignments using exact fractions. The [Python checker](claim_verifier/joint.py) works directly with integer counts. The CLI also counts assignments for this small example.
+
+```bash
+python -m claim_verifier.joint --n 1999 --digits 1
+python -m claim_verifier.joint --n 2000 --digits 1
+```
+
+For your own data, give each group as `(total, confirmed on time, unknown)`. Any remaining jobs are confirmed misses. Preserve trailing zeros by passing the printed percentages as strings without the percent sign.
+
+```python
+from claim_verifier.joint import check_caption
+
+a = b = (1999, 1997, 2)
+print(check_caption(a, b, "100.0", "100.0"))
+# {'ranking': 'some', 'rate_a': 'some', 'rate_b': 'some', 'joint': 'none', 'witness': None}
+
+a = b = (2000, 1998, 2)
+result = check_caption(a, b, "100.0", "100.0")
+assert result["joint"] == "some" and result["witness"] == [2000, 1999]
+```
+
+Each label means that **all**, **some** or **none** of the possible assignments satisfy the statement. The checker finds the attainable integer counts that round to each printed rate. It then compares the largest compatible rate for A with the smallest for B. If even that pair fails to put A ahead, the whole caption is impossible. Otherwise the returned `witness` gives one supporting pair of counts. The groups can differ in size. This calculation assumes all unknown outcomes can vary freely. Validate the source records first and check any constraints linking outcomes separately.
+
+### Why the denominator and precision matter
+
+A [GRIM-style check](https://lhdjung.github.io/scrutiny/reference/grim.html) asks whether an integer count can produce a printed value. The joint check also restricts counts to the available evidence and requires one pair to satisfy the ranking and both rates. Direct bounds already settle which strict rankings are possible under the free-outcome assumption.
+
+Take 200 successes, 49 misses and one unknown. Double all three counts for a second batch. Both ranges are 80–80.4%. The first batch allows 200 or 201 successes. The second allows 400, 401 or 402. Only the second can produce **80.2%** (401/500).
+
+| Printed claim | 250 jobs | 500 jobs |
+| --- | --- | --- |
+| 80% | All | All |
+| 80.0% | Some | Some |
+| 80.2% | None | Some |
+
 ## Same IDs, different runs
+
+Two runs use the same IDs and the same 100 ms deadline. In the first, A finishes at 100 ms and B at 101 ms. In the second, the times are reversed. Calculating the rates correctly from the wrong log reverses the conclusion. [Try swapping the logs](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-02), then choose **Attach matching log**.
 
 The [two submission lists and two logs](examples/runs/) each contain jobs A:1 and B:1. The figure identifies the expected run independently of the log. Each job counts as on time if its elapsed time is **at most 100 ms**.
 
@@ -26,6 +79,8 @@ The [two submission lists and two logs](examples/runs/) each contain jobs A:1 an
 | Run 01 | [Run 02](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-01&log=run-02) | 101 / 100 ms | Withheld · wrong run |
 | Run 02 | [Run 01](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-02&log=run-01) | 100 / 101 ms | Withheld · wrong run |
 | Run 02 | [Run 02](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run=run-02&log=run-02) | 101 / 100 ms | Contradicted |
+
+**Shared links.** Use `run` for the figure and `log` for the attached file. The field `run_id` belongs in CSV files and `--run-id` belongs on the command line. A [misspelled replay link](https://tuanminhpham.github.io/research-claim-verifier/?example=runs&run_id=run-02&log=run-01) must withhold the ranking. Each demo rejects unknown keys, repeated settings and parameters for other examples. Share the URL as generated, without tracking parameters. The browser uses a fixed 180 s cutoff for SUMO. Use the SUMO command below for other cutoffs.
 
 ### Reproduce the swap
 
@@ -102,6 +157,19 @@ Of the 64 binary assignments to the six unknown outcomes, 57 favour A, one favou
 >
 > Among trips with a recorded arrival, 2 of 2 in the first group and 0 of 2 in the last group arrived by 180 s. The records leave the ranking across all ten trips unresolved.
 
+### How much do the assumptions matter?
+
+[Section 3 of the notebook](ANET_Claim_Audit_SUMO.ipynb) also tests a hypothetical restriction. If arrivals had to follow schedule order, only two of the 64 assignments would remain and both would favour A. The recorded trips do not establish this restriction. The original verdict stays open.
+
+**A separate warning exercise.** Section 5 uses 48 synthetic cases derived from 16 toy runs. A warning is appropriate when the evidence contradicts the strict claim or leaves it unresolved. The reference enumerates the possibilities for each case.
+
+| Warning method | Warnings when needed | False alarms on supported claims |
+| --- | ---: | ---: |
+| Warn about any gap or failure of A to lead in the log | 32/32 | 8/16 |
+| Warn unless A’s lower bound exceeds B’s upper bound | 32/32 | 0/16 |
+
+The eight false alarms occur where A’s known successes already secure a lead despite missing records. These deliberately chosen examples are separate from the traffic data and any future evaluation.
+
 ### Reproduce the SUMO result
 
 From a checkout of this repository, run the first command with Python 3.9 or later. To check the extraction, save the two linked source files in one directory as `input_routes.rou.xml` and `tripinfos.sumo`, then run the second command with that path.
@@ -148,6 +216,8 @@ Keep the original completion log. In each alternative scenario, a second source 
 | [0](https://tuanminhpham.github.io/research-claim-verifier/?example=eleven&successes=0) | 11 | 80–89% | Contradicted |
 
 In the middle row, six more successes would put A ahead. Four more misses would rule out a strict A lead while leaving a tie possible. In the last row, a reviewer can keep B’s lead without claiming to know A’s exact percentage.
+
+In the middle case, the JSON audit preserves **80 logged completions**, **5 recovered successes**, **6 recovered misses**, **0 confirmed timeouts** and **9 unknown outcomes** for A. A recovered deadline miss alone gives no evidence about whether the job completed later. In the job map, `W` and `L` come from the log, `R` and `M` from recovery, and `?` marks an unresolved job.
 
 ## Run the Python prototype
 
@@ -235,11 +305,13 @@ python -m unittest discover -s tests -v
 python tests/replay_notebook.py
 ```
 
-The **53 Python tests** include 22 [audit checks](tests/test_verifier.py), 10 [CLI checks](tests/test_cli.py), 7 [run identity checks](tests/test_runs.py) and 14 [SUMO checks](tests/test_sumo.py). They cover swapped logs, mixed run labels, exact rounding, malformed times, early and inclusive cutoffs, roster substitutions and conflicting deadlines. The replay script executes both trusted repository notebooks and compares the outputs of every code cell with the stored results. Alternatively, open either notebook in Jupyter and choose **Run All**.
+The **61 Python tests** include 22 [audit checks](tests/test_verifier.py), 10 [CLI checks](tests/test_cli.py), 7 [run identity checks](tests/test_runs.py), 14 [SUMO checks](tests/test_sumo.py) and 8 [joint caption checks](tests/test_joint.py). The joint tests include 9,025 comparisons against a separate enumeration of attainable counts, as well as unequal groups and exact rounding boundaries. The full suite covers swapped logs, mixed run labels, exact rounding, malformed times, early and inclusive cutoffs, roster substitutions and conflicting deadlines. The replay script executes all three repository notebooks (18 code cells) and compares the outputs of every code cell with the stored results. Alternatively, open any notebook in Jupyter and choose **Run All**.
 
 For the exhaustive check, each algorithm receives three jobs. Each job can be on time, late, timed out or unknown. For all **4⁶ = 4,096** inputs a separate reference implementation tries every success/failure assignment for the unknown jobs. The edge notebook checks the ranking. The Python suite and browser demo also check the strict claim. This finite exercise tests the logic on small batches. It does not estimate the frequency of errors in published studies.
 
 With Node.js 22.7+ and Python on your path, run the [demo tests](tests/test_demo.mjs). They compare all 21 timeout settings with Python, repeat the 4,096-case check, and independently enumerate outcomes for all 729 SUMO control settings and all 12 ways to choose the number of successes among 11 jobs. The 729 settings allow each of six trips to be unknown, on time or missed. The 64 complete assignments allow only the last two choices. The tests also compare all **eight** source and deadline settings against the Python audit and the four CSVs, then reproduce the four published JSON summaries. They reject malformed replay links and run [all four figure/log pairings](tests/test_runs.mjs) against the Python CLI, checking the saved reports and SHA-256 digests.
+
+[Joint demo tests](tests/test_joint.mjs) compare every tile and verdict with exact Python results across 66 settings. [Replay tests](tests/test_params.mjs) cover all six example URLs. [Page tests](tests/test_page.mjs) exercise the controls, invalid inputs, recovery fields and JSON downloads using a small DOM substitute in Node.
 
 ```bash
 node tests/test_demo.mjs
@@ -253,9 +325,9 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## Scope and provenance
 
-The five browser examples run on fixed teaching data. Each download includes a replay URL, a demo revision (`rcv-demo-4`), a run identifier and SHA-256 checksums of the relevant example files. The SUMO digest covers the embedded fixture in `docs/cases.js`. The report links to the upstream files at a fixed commit. For examples without a run column, the run identifier labels the fixture. Only the swapped-run example checks per-row run tags. The live site can change, so keep the JSON and the repository revision with your results.
+All six browser examples use teaching data. The joint example generates its groups from the selected settings. Each download includes a replay URL, a demo revision (`rcv-demo-5`), a run identifier and SHA-256 checksums of the relevant example files. The SUMO digest covers the embedded fixture in `docs/cases.js`. The joint digest covers the generator in `docs/joint.js`. The SUMO report links to the upstream files at a fixed commit. For examples without a run column, the run identifier labels the fixture. Only the swapped-run example checks per-row run tags. The live site can change, so keep the JSON and the repository revision with your results.
 
-The original [edge notebook](https://github.com/tuanminhpham/research-claim-verifier/blob/982993350ec76b3634e3dfbcaf81d9f6fef32b95/Edge-Denominator-Audit.ipynb) and [SUMO notebook](https://github.com/tuanminhpham/research-claim-verifier/blob/982993350ec76b3634e3dfbcaf81d9f6fef32b95/ANET_Claim_Audit_SUMO.ipynb) are pinned to the same snapshot. The updated run check is covered by the CLI and demo tests.
+Run the [edge](Edge-Denominator-Audit.ipynb), [SUMO](ANET_Claim_Audit_SUMO.ipynb) and [joint caption](Joint-Caption-Consistency.ipynb) notebooks from the same checkout. Record the revision with `git rev-parse HEAD`. See the [evaluation protocol](EVALUATION.md) for how to separate worked examples from unseen cases and record false alarms, missed conflicts and partial corrections.
 
 The [Python verifier](claim_verifier/) checks a supplied roster and evidence. A researcher must establish the population, identifiers, deadline and observation window independently. The optional register check detects missing or extra IDs. Two lists copied from one incomplete log could still agree. Matching run IDs cannot detect files that have been mislabeled. The verifier cannot establish source independence or verify the origin of a recorded deadline.
 

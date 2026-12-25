@@ -1,7 +1,8 @@
 // Fixed demo inputs. CI checks these SHA-256 values against the repository.
 // The SUMO fixture is the embedded schedule and arrivals in cases.js.
 const checksums = {
-  "docs/cases.js": "5fb2cc5fb7d7b3d143c07d376fe3d3ec614db485bab0a08fcd4e21cadc6edb9b",
+  "docs/joint.js": "ef33fb2aa2ae393f95c29de39f36d5801759e3f6fb6ddf86337e6a904162519f",
+  "docs/cases.js": "a3b821951ecb32fb03cac73489133ab875b850d38ef6f31a0e0801725288c7b2",
   "examples/completed.csv": "87eba0ded533b0ec728a0d2da058ca2a5af404d7e7f37d58d997399f7aa80c13",
   "examples/copied.csv": "ba66e46648392becb0eadb77ce16a43c782ab89504fecb540647017c4806a658",
   "examples/runs/run-01-completed.csv": "7aa16aa9232a791b3b6a70e7fa6b9ba0199d218f9c65b92c54277568328d54a9",
@@ -18,5 +19,5 @@ export function provenance(runId, inputs) {
     if (!Object.hasOwn(checksums, path)) throw new Error("Unlisted input: " + path);
     inputSha256[path] = checksums[path];
   }
-  return {demoVersion: "rcv-demo-4", runId, inputSha256};
+  return {demoVersion: "rcv-demo-5", runId, inputSha256};
 }

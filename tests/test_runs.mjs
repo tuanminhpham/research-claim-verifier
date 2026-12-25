@@ -8,7 +8,7 @@ import {runIds, runOptions, runReport} from "../docs/runs.js";
 
 const read = path => readFileSync(path, "utf8");
 function checkInputs(report, paths) {
-  assert.equal(report.demoVersion, "rcv-demo-4");
+  assert.equal(report.demoVersion, "rcv-demo-5");
   assert.deepEqual(Object.keys(report.inputSha256).sort(), [...paths].sort());
   for (const path of paths) {
     assert.equal(report.inputSha256[path], createHash("sha256").update(readFileSync(path)).digest("hex"), path);

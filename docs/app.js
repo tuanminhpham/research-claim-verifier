@@ -1,8 +1,10 @@
-import {runIds, runOptions, runReport} from "./runs.js";
-import {provenance} from "./provenance.js";
-import {rosterQuery, rosterReplay} from "./roster.js?v=4";
+import {replayView, validateKeys} from "./params.js?v=5";
+import {initJoint} from "./joint-ui.js?v=5";
+import {runIds, runOptions, runReport} from "./runs.js?v=5";
+import {provenance} from "./provenance.js?v=5";
+import {rosterQuery, rosterReplay} from "./roster.js?v=5";
 import {scenario, selfCheck} from "./verifier.js";
-import {sumoScenario, recoveryScenario, original, source, presets as tripPresets, missingIds, cutoff} from "./cases.js";
+import {sumoScenario, recoveryScenario, original, source, presets as tripPresets, missingIds, cutoff} from "./cases.js?v=5";
 
 const byId = id => document.getElementById(id);
 const slider = byId("k");
@@ -258,7 +260,8 @@ function initRecovery(params) {
     byId("mix-caption").textContent = "A met " + rate(a) + " of deadlines across all 100 jobs. B met 90%. " + lead(state);
     const ids = (start,end) => start === end ? start : start + "–" + end;
     byId("mix-ids").textContent = (n ? "On time: " + ids(81,80+n) + ". " : "") +
-      (missed ? "Missed: " + ids(81+n,91) + ". " : "") + "Unknown: 92–100.";
+      (missed ? "Missed: " + ids(81+n,91) + ". " : "") + "Unknown: 92–100. " +
+      "The second source confirms deadline outcomes only. No timeout records were supplied.";
   }
   control.oninput = () => update(control.valueAsNumber);
   byId("down").onclick = () => update(state.onTime - 1);
@@ -268,7 +271,10 @@ function initRecovery(params) {
     ...provenance("edge-200-recovery", ["examples/submitted.csv", "examples/completed.csv", "docs/cases.js"]),
     experiment:"Alternative evidence about A's jobs 81–91. Jobs 92–100 remain unknown.",
     claimText:"A has a higher on-time share than B among all submitted jobs",
-    inclusiveDeadlineMs:100, states:{W:"on time", X:"confirmed miss", L:"late", "?":"unknown"},
+    inclusiveDeadlineMs:100,
+    states: {W:"logged on time", L:"logged late", R:"recovered on time",
+      M:"recovered deadline miss, completion status unknown", "?":"unknown"},
+    evidenceNote:"The second source confirms deadline outcomes only. No timeout records were supplied.",
     jobKey:"Array position i is request i + 1. Bounds are counts out of 100.",
     exactRate:byId("rate-check").textContent, caption:byId("mix-caption").textContent, ...state
   }, "eleven-" + state.onTime + "-on-time.json");
@@ -412,21 +418,15 @@ function initRuns(params) {
 }
 
 const params = new URLSearchParams(location.search);
-const example = params.get("example");
-const views = ["sumo", "eleven", "edge", "roster", "runs"];
-const view = views.includes(example) ? example : params.has("timeouts") ? "edge" : "sumo";
+const view = replayView(params);
 const active = document.querySelector('[data-view="' + view + '"]');
 active.setAttribute("aria-current", "page");
 
 function openExample() {
-  if (params.getAll("example").length > 1 || (example !== null && !views.includes(example))) {
-    throw new RangeError("Choose one of the five examples above.");
-  }
-  if (view !== "roster" && view !== "runs" && params.has("deadline")) {
-    if (view === "sumo") throw new RangeError("SUMO uses a fixed cutoff of 180 seconds.");
-    if (params.getAll("deadline").length !== 1 || params.get("deadline") !== "100") {
-      throw new RangeError("This example uses a fixed deadline of 100 ms.");
-    }
+  validateKeys(params, view);
+  if (view === "joint") {
+    initJoint(params, share, download);
+    byId("notebook").href = "https://github.com/tuanminhpham/research-claim-verifier/blob/main/Joint-Caption-Consistency.ipynb";
   }
   if (view === "runs") {
     initRuns(params);
@@ -453,6 +453,8 @@ try {
   openExample();
 } catch (error) {
   if (!(error instanceof RangeError)) throw error;
+  for (const button of document.querySelectorAll(".export")) button.disabled = true;
+  byId("link-warning").style.overflowWrap = "anywhere";
   byId("link-warning").textContent = error.message + " No ranking was calculated.";
   byId("reset-link").href = active.href;
   byId("link-error").hidden = false;

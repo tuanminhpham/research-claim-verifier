@@ -1,6 +1,6 @@
 [
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "run-01",
     "inputSha256": {
       "examples/runs/run-01-submitted.csv": "3c1fceb40060c9f963093229d78b4fb9dca7d807632e9b65752eb8e6e5d7a44b",
@@ -55,7 +55,7 @@
     "reviewNote": "Both records match run-01. A job finishing at exactly 100 ms counts as on time."
   },
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "run-01",
     "inputSha256": {
       "examples/runs/run-01-submitted.csv": "3c1fceb40060c9f963093229d78b4fb9dca7d807632e9b65752eb8e6e5d7a44b",
@@ -91,7 +91,7 @@
     "reviewNote": "The figure calls for run-01, but the completion log belongs to run-02. Matching job IDs and deadlines cannot establish which run produced the figure."
   },
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "run-02",
     "inputSha256": {
       "examples/runs/run-02-submitted.csv": "056a6ebd6aebc985bd12e0c323053c22ff8e2d75374f38a2f0b6a8b73f6e3cd3",
@@ -127,7 +127,7 @@
     "reviewNote": "The figure calls for run-02, but the completion log belongs to run-01. Matching job IDs and deadlines cannot establish which run produced the figure."
   },
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "run-02",
     "inputSha256": {
       "examples/runs/run-02-submitted.csv": "056a6ebd6aebc985bd12e0c323053c22ff8e2d75374f38a2f0b6a8b73f6e3cd3",

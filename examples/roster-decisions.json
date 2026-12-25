@@ -1,6 +1,6 @@
 [
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",
@@ -83,7 +83,7 @@
     "audit": null
   },
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",
@@ -163,7 +163,7 @@
     }
   },
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",
@@ -244,7 +244,7 @@
     }
   },
   {
-    "demoVersion": "rcv-demo-4",
+    "demoVersion": "rcv-demo-5",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",

@@ -46,15 +46,31 @@ export function sumoScenario(mask = original) {
   return {mask, trips, a, b, ...decide(a, b), totals: countCompletions(a,b)};
 }
 
-// These are alternative synthetic scenarios, never additional records
-// to combine with an existing timeout file for the same job IDs.
+// The original log contains W (on time) or L (late). The second source
+// establishes only whether a job met the deadline. M does not tell us
+// whether it eventually finished, so it cannot be counted as a timeout.
+function recoveryBounds(jobs) {
+  const count = key => jobs.filter(state => state === key).length;
+  const loggedOnTime = count("W"), loggedLate = count("L");
+  const recoveredOnTime = count("R"), recoveredMisses = count("M");
+  const unknown = count("?"), low = loggedOnTime + recoveredOnTime;
+  return {
+    n: jobs.length, low, high: low + unknown, unknown,
+    loggedCompletions: loggedOnTime + loggedLate, loggedOnTime, loggedLate,
+    recoveredOnTime, recoveredMisses,
+    confirmedDeadlineMisses: loggedLate + recoveredMisses, confirmedTimeouts: 0
+  };
+}
+
+// Each scenario supplies alternative evidence for jobs 81–91. Never combine
+// these records with the timeout file for the separate Edge jobs example.
 export function recoveryScenario(onTime) {
   if (!Number.isInteger(onTime) || onTime < 0 || onTime > 11) {
     throw new RangeError("Expected 0 to 11 on-time jobs");
   }
   const missed = 11 - onTime;
-  const jobsA = [...("W".repeat(80 + onTime) + "X".repeat(missed) + "?".repeat(9))];
+  const jobsA = [...("W".repeat(80) + "R".repeat(onTime) + "M".repeat(missed) + "?".repeat(9))];
   const jobsB = [...("W".repeat(90) + "L".repeat(10))];
-  const a = bounds(jobsA), b = bounds(jobsB);
+  const a = recoveryBounds(jobsA), b = recoveryBounds(jobsB);
   return {onTime, missed, jobsA, jobsB, a, b, ...decide(a,b)};
 }

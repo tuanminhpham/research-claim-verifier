@@ -1,0 +1,597 @@
+[
+  {
+    "demoVersion": "rcv-demo-5",
+    "runId": "joint-1999-1",
+    "inputSha256": {
+      "docs/joint.js": "ef33fb2aa2ae393f95c29de39f36d5801759e3f6fb6ddf86337e6a904162519f"
+    },
+    "experiment": "Synthetic equal groups, two unknown jobs each. Each unknown can vary freely.",
+    "groupInputs": {
+      "totalPerGroup": 1999,
+      "onTimePerGroup": 1997,
+      "unknownPerGroup": 2
+    },
+    "rule": "Strict lead on unrounded rates. Report percentages rounded once, ties to even.",
+    "maskKey": "+ met the deadline, − missed it. Positions identify the two unknown jobs.",
+    "note": "Counts refer to assignments. No likelihoods are assumed.",
+    "claim": "A had a higher on-time rate than B. Both rates rounded to 100.0%.",
+    "explanation": "One miss gives 1998/1999, which rounds to 99.9%. Both groups would need perfect records to show 100.0%, forcing a tie.",
+    "revision": "Each group has 1997 confirmed on-time jobs out of 1999, with two outcomes unresolved. The evidence does not establish a winner.",
+    "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=1999&digits=1",
+    "command": "python -m claim_verifier.joint --n 1999 --digits 1",
+    "n": 1999,
+    "digits": 1,
+    "printed": "100.0",
+    "counts": {
+      "ranking": 5,
+      "rate_a": 4,
+      "rate_b": 4,
+      "joint": 0
+    },
+    "total": 16,
+    "verdicts": {
+      "ranking": "some",
+      "rate_a": "some",
+      "rate_b": "some",
+      "joint": "none"
+    },
+    "assignments": [
+      {
+        "a": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1997,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      }
+    ],
+    "witness": null
+  },
+  {
+    "demoVersion": "rcv-demo-5",
+    "runId": "joint-2000-1",
+    "inputSha256": {
+      "docs/joint.js": "ef33fb2aa2ae393f95c29de39f36d5801759e3f6fb6ddf86337e6a904162519f"
+    },
+    "experiment": "Synthetic equal groups, two unknown jobs each. Each unknown can vary freely.",
+    "groupInputs": {
+      "totalPerGroup": 2000,
+      "onTimePerGroup": 1998,
+      "unknownPerGroup": 2
+    },
+    "rule": "Strict lead on unrounded rates. Report percentages rounded once, ties to even.",
+    "maskKey": "+ met the deadline, − missed it. Positions identify the two unknown jobs.",
+    "note": "Counts refer to assignments. No likelihoods are assumed.",
+    "claim": "A had a higher on-time rate than B. Both rates rounded to 100.0%.",
+    "explanation": "A can have 2000 on-time jobs and B can have 1999. Both rates round to 100.0%. The records also allow a tie or a B win.",
+    "revision": "Each group has 1998 confirmed on-time jobs out of 2000, with two outcomes unresolved. The evidence does not establish a winner.",
+    "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=2000&digits=1",
+    "command": "python -m claim_verifier.joint --n 2000 --digits 1",
+    "n": 2000,
+    "digits": 1,
+    "printed": "100.0",
+    "counts": {
+      "ranking": 5,
+      "rate_a": 12,
+      "rate_b": 12,
+      "joint": 2
+    },
+    "total": 16,
+    "verdicts": {
+      "ranking": "some",
+      "rate_a": "some",
+      "rate_b": "some",
+      "joint": "some"
+    },
+    "assignments": [
+      {
+        "a": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": true
+      },
+      {
+        "a": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": true
+      },
+      {
+        "a": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": true,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": true,
+        "rate_a": true,
+        "rate_b": false,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "++",
+          "successes": 2000,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "+−",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−+",
+          "successes": 1999,
+          "rate": "100.0"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": true,
+        "joint": false
+      },
+      {
+        "a": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "b": {
+          "mask": "−−",
+          "successes": 1998,
+          "rate": "99.9"
+        },
+        "ranking": false,
+        "rate_a": false,
+        "rate_b": false,
+        "joint": false
+      }
+    ],
+    "witness": [
+      2000,
+      1999
+    ]
+  }
+]
