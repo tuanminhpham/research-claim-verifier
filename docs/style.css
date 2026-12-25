@@ -228,3 +228,36 @@ footer.frame{padding:25px 0 38px;font-size:13px;gap:12px;color:var(--muted)}
   .counts span{margin:0 2px}
   .count-strip span{font-size:11px}
 }
+
+/* Each source can be changed without changing the completion records. */
+#roster h1{font-size:clamp(36px,4.6vw,55px)}
+.source-controls{display:flex;justify-content:space-between;gap:18px}
+.source-controls fieldset{border:0;min-width:0;padding:0;margin:0}
+.source-controls legend{padding:0;margin-bottom:9px;font-size:15px;font-weight:600}
+.source-controls button{min-height:38px;flex:1 0 auto}
+.roster-map .batch{margin:16px 0}
+.roster-map .tiles{grid-template-columns:repeat(25,1fr);gap:3px}
+.roster-map .omitted{border:1px dashed #ad541f;background:#fdf6ed}
+.roster-map .invalid{background:repeating-linear-gradient(120deg,#c07240 0 2px,#fbebda 2px 5px)}
+.roster-map .legend{gap:5px 14px}
+.roster-map .legend span{white-space:nowrap}
+#roster .result-line{margin:7px 0 16px;flex-wrap:wrap}
+#roster .result-line h2{margin:0}
+#roster-basis{margin:0 0 12px;font-size:14px}
+#roster .bar b{min-width:1em}
+#roster .withheld{background:#ffe4c8;color:#7d3915}
+#roster .inside p{display:block}
+@media(max-width:900px){
+  .source-controls{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .source-controls fieldset:first-child{grid-column:1/-1}
+  .source-controls legend{font-size:14px}
+  .source-controls fieldset{display:flex;flex-direction:column;justify-content:flex-end}
+}
+@media(max-width:640px){
+  .examples{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+  .examples a{justify-content:center;padding:10px 0;font-size:14px}
+  .source-controls{grid-template-columns:1fr}
+  .source-controls button{white-space:normal;flex:1;font-size:13px;padding:7px 4px;min-width:0}
+  .source-controls legend{margin-bottom:5px}
+  .roster-map .tiles{gap:2px}
+}

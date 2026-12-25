@@ -3,11 +3,12 @@
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from fractions import Fraction
-from typing import Iterable, Union
+from typing import Iterable, Optional, Union
 
 Job = tuple[str, Union[str, int]]
 Milliseconds = Union[int, float, Decimal, str]
 Completion = tuple[str, Union[str, int], Milliseconds]
+DeadlineMiss = tuple[str, Union[str, int], Milliseconds]
 Bounds = dict[str, tuple[Fraction, Fraction]]
 
 __all__ = ["on_time", "audit", "compare", "verdict"]
@@ -45,25 +46,46 @@ def on_time(events: Iterable[Completion], deadline: Milliseconds = 100) -> dict[
     return {name: 100 * timely[name] / n for name, n in totals.items()}
 
 
+def _keys(rows: Iterable[Job], source: str) -> set[Job]:
+    keys = set()
+    for name, request_id in rows:
+        key = _job(name, request_id)
+        if key in keys:
+            raise ValueError(f"Duplicate ID in {source}: {key!r}")
+        keys.add(key)
+    if not keys:
+        raise ValueError(f"Expected a nonempty {source}")
+    return keys
+
+
+def _check_register(roster: set[Job], register: Iterable[Job]) -> None:
+    expected = _keys(register, "register")
+    if roster != expected:
+        details = []
+        for label, keys in (("missing from roster", expected - roster),
+                            ("extra in roster", roster - expected)):
+            if keys:
+                details.append(f"{len(keys)} {label} (e.g. {min(keys, key=repr)!r})")
+        raise ValueError("Register mismatch: " + ", ".join(details))
+
+
 def audit(roster: Iterable[Job], events: Iterable[Completion],
-          missed: Iterable[Job] = (), deadline: Milliseconds = 100) -> Bounds:
+          missed: Iterable[DeadlineMiss] = (), deadline: Milliseconds = 100,
+          *, register: Optional[Iterable[Job]] = None) -> Bounds:
     """Return exact lower and upper on-time proportions for each algorithm.
 
-    Each (algorithm, request_id) must occur once in the roster. 'missed'
-    contains only independently confirmed deadline misses without a completion
-    record. An ID with no evidence is unresolved, never an inferred timeout.
+    Each (algorithm, request_id) must occur once in the roster. If supplied,
+    register must contain the same keys. The caller establishes its independence.
+    Each confirmed miss is (algorithm, request_id, deadline_ms), with no
+    completion record. Its deadline must equal the requested deadline exactly.
+    A job with no outcome evidence remains unresolved.
     """
     limit = _milliseconds(deadline)
-    remaining = set()
-    totals, successes = Counter(), Counter()
-    for name, request_id in roster:
-        key = _job(name, request_id)
-        if key in remaining:
-            raise ValueError(f"Duplicate submission: {key!r}")
-        remaining.add(key)
-        totals[name] += 1
-    if not remaining:
-        raise ValueError("An independent, nonempty submission roster is required")
+    remaining = _keys(roster, "submission roster")
+    if register is not None:
+        _check_register(remaining, register)
+    totals = Counter(name for name, _ in remaining)
+    successes = Counter()
 
     def consume(key: Job) -> None:
         if key not in remaining:
@@ -73,8 +95,21 @@ def audit(roster: Iterable[Job], events: Iterable[Completion],
     for name, request_id, delay in events:
         consume(_job(name, request_id))
         successes[name] += _milliseconds(delay) <= limit
-    for name, request_id in missed:
-        consume(_job(name, request_id))
+    for row in missed:
+        if not isinstance(row, (list, tuple)) or len(row) != 3:
+            raise ValueError("Expected a timeout with algorithm, request_id and deadline_ms")
+        name, request_id, deadline_ms = row
+        key = _job(name, request_id)
+        try:
+            confirmed = _milliseconds(deadline_ms)
+        except ValueError as exc:
+            raise ValueError(f"Invalid timeout deadline_ms for {key!r}: {deadline_ms!r}") from exc
+        if confirmed != limit:
+            raise ValueError(
+                f"Timeout deadline mismatch for {key!r}: evidence {confirmed} ms, "
+                f"requested {limit} ms. Supply matching evidence or omit the timeouts."
+            )
+        consume(key)
 
     unknown = Counter(name for name, _ in remaining)
     return {

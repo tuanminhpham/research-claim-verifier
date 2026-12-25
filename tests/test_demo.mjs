@@ -1,6 +1,8 @@
 // Run from the repository root with Node 22.7+ and Python 3.9+ on PATH.
 import {strict as assert} from "node:assert";
 import {execFileSync} from "node:child_process";
+import {readFileSync} from "node:fs";
+import {rosterReport} from "../docs/roster.js";
 import {scenario, selfCheck} from "../docs/verifier.js";
 import {sumoScenario, recoveryScenario} from "../docs/cases.js";
 
@@ -83,3 +85,84 @@ for (let k = 0; k <= 11; k++) {
 }
 for (const k of [-1, 0.5, 12, NaN]) assert.throws(() => recoveryScenario(k), RangeError);
 console.log("All 12 recovery settings agree with the 512 assignments of nine unknown outcomes.");
+
+// Keep the in-browser example aligned with the actual CSVs, including the
+// deliberately incomplete list of IDs copied from the completion log.
+const fixture = JSON.parse(execFileSync(process.env.PYTHON || "python", ["-c", `
+import csv, json
+from itertools import product
+from claim_verifier import audit, compare, verdict
+
+def read(name):
+    with open("examples/" + name + ".csv", newline="", encoding="utf-8") as f:
+        return list(csv.reader(f))[1:]
+
+register, copied, events, misses = map(read, ["submitted", "copied", "completed", "timeouts"])
+assert copied == [row[:2] for row in events]
+assert len(register) == 200 and len(copied) == 180 and len(misses) == 20
+assert verdict(audit(copied, events)) == "SUPPORTED"
+cases = []
+for source, count, ms in product(["copied", "register"], [0, 20], [100, 105]):
+    rows = copied if source == "copied" else register
+    try:
+        b = audit(rows, events, misses[:count], deadline=ms, register=register)
+    except ValueError as e:
+        assert str(e).startswith("Register mismatch" if source == "copied" else "Timeout deadline mismatch")
+        expected = None
+    else:
+        expected = [compare(b), verdict(b), *[int(v*100) for a in "AB" for v in b[a]]]
+    cases.append([dict(source=source, timeouts=count, deadline=ms), expected])
+print(json.dumps(dict(ids=[":".join(row) for row in register],
+                      log={a+":"+k: int(t) for a,k,t in events},
+                      timeouts={a+":"+k: int(t) for a,k,t in misses}, cases=cases)))
+`], {encoding: "utf8"}));
+assert.equal(fixture.cases.length, 8);
+for (const [options, expected] of fixture.cases) {
+  const report = rosterReport(options);
+  const {source, timeouts, deadline} = options;
+  const {jobs, logged, audit} = report;
+  const copied = source === "copied", mismatch = timeouts > 0 && deadline !== 100;
+  assert.deepEqual(jobs.map(j => j.id), fixture.ids);
+  assert.equal(report.submitted, copied ? 180 : 200);
+  assert.deepEqual(report.missing, copied ? fixture.ids.filter(id => !(id in fixture.log)) : []);
+  assert.deepEqual(report.wrongDeadline, mismatch ? Object.keys(fixture.timeouts) : []);
+  assert.deepEqual(report.issues, [
+    ...(copied ? ["REGISTER_MISMATCH"] : []),
+    ...(mismatch ? ["TIMEOUT_DEADLINE_MISMATCH"] : [])
+  ]);
+  assert.deepEqual([logged.A.low, logged.A.n, logged.B.low, logged.B.n], [80,80,90,100]);
+  for (const job of jobs) {
+    assert.equal(job.elapsedMs, fixture.log[job.id] ?? null);
+    assert.equal(job.timeoutMs, timeouts ? fixture.timeouts[job.id] ?? null : null);
+    const status = job.id in fixture.log ? (fixture.log[job.id] <= deadline ? "W" : "L")
+      : copied ? "omitted" : mismatch ? "invalid" : timeouts ? "X" : "?";
+    assert.equal(job.state, status, job.id);
+  }
+  const query = new URL(report.replay).searchParams;
+  assert.equal(query.get("example"), "roster");
+  assert.equal(query.get("source") ?? "copied", source);
+  assert.equal(Number(query.get("timeouts") ?? 0), timeouts);
+  assert.equal(Number(query.get("deadline") ?? 100), deadline);
+  assert.equal(report.sourceCheck, expected ? "PASSED" : "WITHHELD");
+  if (expected === null) {
+    assert.equal(audit, null);
+    assert.equal(report.caption, null);
+    assert.ok(report.nextStep);
+  } else {
+    const {rank, claim, a, b} = audit;
+    assert.deepEqual([rank, claim, a.low, a.high, b.low, b.high], expected);
+    assert.ok(report.caption);
+    assert.equal(report.nextStep, null);
+  }
+}
+for (const invalid of [{source:"other"}, {timeouts:10}, {deadline:110}]) {
+  assert.throws(() => rosterReport(invalid), RangeError);
+}
+const published = JSON.parse(readFileSync("examples/roster-decisions.json", "utf8"));
+assert.deepEqual(published, [
+  {}, {source:"register"}, {source:"register",timeouts:20}, {source:"register",timeouts:20,deadline:105}
+].map(options => {
+  const {jobs, ...summary} = rosterReport(options);
+  return summary;
+}));
+console.log("All 8 roster settings agree with Python and the CSVs. Four published decisions reproduced.");

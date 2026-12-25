@@ -24,7 +24,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("submitted", help="CSV with algorithm,request_id")
     parser.add_argument("completed", help="CSV with algorithm,request_id,elapsed_ms")
-    parser.add_argument("--timeouts", help="CSV of confirmed misses with algorithm,request_id")
+    parser.add_argument("--timeouts",
+                        help="CSV of confirmed misses with algorithm,request_id,deadline_ms")
+    parser.add_argument("--register",
+                        help="trusted independent CSV with algorithm,request_id "
+                             "to check membership in the submission roster")
     parser.add_argument("--deadline", default="100", help="inclusive deadline in ms (default 100)")
     parser.add_argument("--left", default="A", help="first algorithm in the claim (default A)")
     parser.add_argument("--right", default="B", help="second algorithm in the claim (default B)")
@@ -34,14 +38,20 @@ def main():
     try:
         roster = list(read_rows(args.submitted, KEYS))
         events = list(read_rows(args.completed, KEYS + ["elapsed_ms"]))
-        missed = list(read_rows(args.timeouts, KEYS)) if args.timeouts else []
-        bounds = audit(roster, events, missed, args.deadline)
+        missed = (read_rows(args.timeouts, KEYS + ["deadline_ms"])
+                  if args.timeouts is not None else ())
+        register = read_rows(args.register, KEYS) if args.register is not None else None
+        bounds = audit(roster, events, missed, args.deadline, register=register)
         rank = compare(bounds, a, b)
         baseline = on_time(events, args.deadline)
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
 
     totals = Counter(name for name, _ in roster)
+    if register is None:
+        print("Roster: assumed complete (no register supplied)")
+    else:
+        print(f"Roster: all {len(roster)} IDs match the register (independence assumed)")
     print(f"On-time completion (elapsed time <= {args.deadline} ms)")
     for name in (a, b):
         observed = f"{baseline[name]:.2f}%" if name in baseline else "no completions"

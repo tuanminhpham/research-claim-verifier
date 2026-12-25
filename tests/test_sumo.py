@@ -1,6 +1,8 @@
 """Regression cases for the selective-logging example. No simulator or network needed."""
 
+from collections import Counter
 from fractions import Fraction as F
+from itertools import product
 from pathlib import Path
 import subprocess
 import sys
@@ -26,6 +28,50 @@ class SumoAuditTests(unittest.TestCase):
     def test_schedule_order_is_independent_of_file_order(self):
         reverse = dict(reversed(list(self.schedule.items())))
         self.assertEqual(evaluate(reverse, self.arrivals), evaluate(self.schedule, self.arrivals))
+
+    def test_cutoff_10_rules_out_b_win(self):
+        a, b, bounds = evaluate(self.schedule, self.arrivals, cutoff=10)
+        self.assertEqual((a, b), ("??00?", "00000"))
+        self.assertEqual(bounds, {"A": (0, F(3, 5)), "B": (0, 0)})
+        self.assertEqual(completion_counts(a, b), {"A": 7, "TIE": 1})
+        self.assertEqual(compare(bounds), "UNDETERMINED")
+        self.assertEqual(verdict(bounds), "INSUFFICIENT_EVIDENCE")
+
+    def test_departure_at_cutoff_remains_eligible(self):
+        # Never infer a positive minimum journey time from the schedule alone.
+        self.assertEqual(evaluate(self.schedule, {}, cutoff=0)[:2], ("?0000", "00000"))
+        self.assertEqual(evaluate(self.schedule, {}, cutoff=10)[:2], ("?????", "?0000"))
+        self.assertEqual(evaluate(self.schedule, self.arrivals, cutoff=11)[1], "00000")
+        self.assertEqual(evaluate(self.schedule, self.arrivals, cutoff=12)[1], "0?000")
+        observed = {**self.arrivals, "0.6": 12}
+        self.assertEqual(evaluate(self.schedule, observed, cutoff=12)[1], "01000")
+
+    def test_cutoff_sweep_matches_schedule_feasible_assignments(self):
+        # Independently enumerate all 64 assignments, discarding any that
+        # require an arrival before departure. Do not use the state strings.
+        missing = [0, 1, 4, 6, 8, 9]
+        for cutoff in range(197):
+            with self.subTest(cutoff=cutoff):
+                scores = []
+                for bits in product((0, 1), repeat=len(missing)):
+                    if any(hit and 2 * i > cutoff for i, hit in zip(missing, bits)):
+                        continue
+                    first = (175 <= cutoff) + (179 <= cutoff) + sum(bits[:3])
+                    last = (187 <= cutoff) + (195 <= cutoff) + sum(bits[3:])
+                    scores.append((first, last))
+                wins = Counter("A" if x > y else "B" if x < y else "TIE" for x, y in scores)
+                a, b, bounds = evaluate(self.schedule, self.arrivals, cutoff)
+                self.assertEqual(completion_counts(a, b), wins)
+                for group, values in zip("AB", zip(*scores)):
+                    self.assertEqual(bounds[group], (F(min(values), 5), F(max(values), 5)))
+
+    def test_cli_distinguishes_schedule_exclusions_and_observed_misses(self):
+        result = subprocess.run([sys.executable, "-m", "claim_verifier.sumo", "--cutoff", "10"],
+                                cwd=Path(__file__).resolve().parents[1],
+                                capture_output=True, text=True, check=True)
+        self.assertIn("B: 00000  recorded 0/2, all scheduled 0% to 0%", result.stdout)
+        self.assertIn("Unrecorded misses scheduled after cutoff: 0.6, 0.8, 0.9", result.stdout)
+        self.assertIn("8 possible assignments: A wins 7, B wins 0, ties 1", result.stdout)
 
     def test_absolute_cutoff_includes_exact_arrival_time(self):
         for cutoff, states in [(174, "??00?0?0??"), (175, "??10?0?0??"),

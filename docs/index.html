@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#123c3d">
-  <meta name="description" content="Test a claim with incomplete records. Explore a public SUMO traffic example, edge scheduling and three outcomes for the same missing jobs.">
+  <meta name="description" content="Test a claim with incomplete records. Explore SUMO trips, edge jobs, missing outcomes and a 180 vs 200 ID source check.">
   <title>Research Claim Verifier · ANET Lab</title>
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
-  <link rel="stylesheet" href="./style.css?v=2">
-  <script type="module" src="./app.js?v=2"></script>
+  <link rel="stylesheet" href="./style.css?v=3">
+  <script type="module" src="./app.js?v=3"></script>
 </head>
 <body>
 <header>
@@ -25,6 +25,7 @@
     <a href="?example=sumo" data-view="sumo"><span>01</span> SUMO trips</a>
     <a href="?timeouts=20" data-view="edge"><span>02</span> Edge jobs</a>
     <a href="?example=eleven&amp;successes=5" data-view="eleven"><span>03</span> Nine unknowns</a>
+    <a href="?example=roster" data-view="roster"><span>04</span> 180 vs 200 IDs</a>
   </nav>
   <noscript>Open the notebook above for the complete results or enable JavaScript to explore the cases.</noscript>
   <div id="sumo" hidden>
@@ -83,6 +84,7 @@
         <div class="inside">
           <p>We used the published <code>probability_by_type</code> regression test. The trip logger samples vehicles of type t1 with probability 0.5. Flow 0 scheduled ten vehicles two seconds apart. We chose the two groups and the inclusive 180-second cutoff after inspecting the files. The cutoff is measured from the start of the simulation.</p>
           <p>The four times come from the expected output, not a new run. Outcomes assigned to dashed trips are hypothetical. No missing trip is assumed to have failed. The comparison is our teaching example, not a claim made by SUMO.</p>
+          <p>Try the Python check with <code>--cutoff 10</code>. Trips 0.6, 0.8 and 0.9 cannot meet that cutoff because their scheduled departures are at 12, 16 and 18 s. The last group has zero on-time arrivals at 10 s. This interactive example uses 180 s throughout.</p>
           <div class="sources"><a id="schedule-link">Departure schedule ↗</a><a id="log-link">Arrival log ↗</a><a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/claim_verifier/sumo.py">Python check ↗</a></div>
         </div>
       </details>
@@ -211,6 +213,92 @@
           <p>The initial log stays fixed. We vary the outcomes of A’s jobs 81–91 in alternative scenarios. Jobs 92–100 stay unknown. The timeout file in the edge example is a different scenario and is never combined with these assignments.</p>
           <p id="mix-ids"></p>
           <p>With all 11 recovered jobs on time, even the lowest possible rate for A beats B. A’s exact rate still depends on nine results. A check that only counts missing IDs would give the same warning in every scenario.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+  <div id="roster" hidden>
+    <div class="intro">
+      <div class="kicker"><span class="pulse"></span> ANET LAB · PTIT <span class="slash">/</span> SOURCE CHECK</div>
+      <h1>Can a completion log verify itself?</h1>
+      <p>Each scheduler received 100 jobs. The log contains only 180 completions. <strong>Did A meet a larger share of all deadlines than B?</strong> Keep the log fixed and change the evidence behind the claim.</p>
+    </div>
+    <section class="evidence source-controls" aria-label="Choose the evidence">
+      <fieldset>
+        <legend>Submission list</legend>
+        <div class="presets">
+          <button data-setting="source" value="copied">180 copied IDs</button>
+          <button data-setting="source" value="register">200 registered IDs</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Timeouts recorded at 100 ms</legend>
+        <div class="presets">
+          <button data-setting="timeouts" value="0">None</button>
+          <button data-setting="timeouts" value="20">Include 20</button>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Audit deadline</legend>
+        <div class="presets">
+          <button data-setting="deadline" value="100">100 ms</button>
+          <button data-setting="deadline" value="105">105 ms</button>
+        </div>
+      </fieldset>
+    </section>
+    <div class="comparison">
+      <section class="panel original roster-map" aria-labelledby="coverage">
+        <div class="kicker">01 <span></span> SUBMISSION COVERAGE</div>
+        <h2 id="coverage"></h2>
+        <div id="roster-map"></div>
+        <div class="legend">
+          <span><i class="W"></i>On time</span>
+          <span><i class="L"></i>Late</span>
+          <span><i id="roster-key"></i><span id="roster-legend"></span></span>
+        </div>
+        <div class="finding">
+          <h3>A’s jobs 81–100</h3>
+          <p id="roster-detail"></p>
+        </div>
+      </section>
+      <section class="panel audit" aria-labelledby="roster-question" aria-live="polite" aria-atomic="true">
+        <div class="kicker">02 <span></span> REVIEW DECISION</div>
+        <div class="result-line">
+          <h2 id="roster-question">Claim A &gt; B</h2>
+          <strong class="badge" id="roster-verdict"></strong>
+        </div>
+        <p id="roster-basis"></p>
+        <div id="roster-bars"></div>
+        <div class="finding">
+          <h3 id="roster-heading"></h3>
+          <p id="roster-reason"></p>
+        </div>
+      </section>
+    </div>
+    <section class="caption-row">
+      <div><h3 id="roster-label"></h3><p id="roster-caption"></p></div>
+      <button class="export" id="roster-export"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></svg>Download audit <small>JSON</small></button>
+    </section>
+    <div class="study">
+      <details>
+        <summary>How can two files agree and still miss 20 jobs?</summary>
+        <div class="inside">
+          <p>Copying IDs from the completion log gives 80 jobs for A and 100 for B. Every row matches, but the same 20 jobs disappear from both files. Without a register or timeout records, trusting the copied list would incorrectly support A based on 80/80 versus 90/100.</p>
+          <p>This synthetic example uses the original list of 200 submissions as the reference. Each tile represents one job in ID order. The audit compares the pairs of scheduler and job ID. In your own study, check how the reference was produced. Matching IDs alone cannot establish its independence.</p>
+          <div class="sources">
+            <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/completed.csv">Completion log ↗</a>
+            <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/copied.csv">Copied IDs ↗</a>
+            <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/submitted.csv">Submission register ↗</a>
+            <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/timeouts.csv">Timeouts ↗</a>
+            <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/roster-decisions.json">Four decisions in JSON ↗</a>
+          </div>
+        </div>
+      </details>
+      <details>
+        <summary>Why does a five-millisecond change matter?</summary>
+        <div class="inside">
+          <p>With 200 registered IDs and 20 confirmed timeouts, switch the audit from 100 to 105 ms. A job unfinished at 100 ms might have finished at 103 ms. The timeout file cannot establish what happened at 105 ms. Remove it to keep those jobs unknown or obtain evidence for the new deadline.</p>
+          <p>The completion times stay fixed at 80, 100 and 110 ms, so both deadlines give the same rates among recorded jobs. Only the validity of the timeout evidence changes.</p>
         </div>
       </details>
     </div>

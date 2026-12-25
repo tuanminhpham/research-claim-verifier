@@ -2,15 +2,42 @@
 
 **Can four recorded trips establish which group of five arrived on time more often?**
 
-A figure can reproduce the logged percentages exactly and still make an unsupported claim about the full experiment. This prototype checks whether the conclusion holds for every way the missing outcomes could turn out. It separates a strict claim, **A > B**, from the question of who wins.
+A figure can reproduce the logged percentages exactly and still make an unsupported claim about the full experiment. This prototype checks a submission list against a reference register when available, verifies the deadline on timeout records and asks whether the conclusion holds for every way the missing outcomes could turn out. It separates a strict claim, **A > B**, from the question of who wins.
 
 | Try it in the browser | What to change | Inspect the calculation |
 | --- | --- | --- |
 | [SUMO trips](https://tuanminhpham.github.io/research-claim-verifier/?example=sumo) | Keep four arrivals fixed and change six unknown outcomes. | [SUMO notebook](ANET_Claim_Audit_SUMO.ipynb) |
 | [Edge jobs](https://tuanminhpham.github.io/research-claim-verifier/?timeouts=20) | Compare completed jobs with all submissions as timeout evidence changes. | [Edge notebook](Edge-Denominator-Audit.ipynb) |
 | [Nine unknowns](https://tuanminhpham.github.io/research-claim-verifier/?example=eleven&successes=5) | Resolve the same 11 jobs in different ways. | [SUMO notebook, section 4](ANET_Claim_Audit_SUMO.ipynb) |
+| [180 vs 200 IDs](https://tuanminhpham.github.io/research-claim-verifier/?example=roster) | Keep the log fixed. Change the submission list, timeout evidence or audit deadline. | [Four decisions in JSON](examples/roster-decisions.json) · [Edge notebook](Edge-Denominator-Audit.ipynb) |
 
 The demo runs locally in the browser. Share the current URL to reproduce a setting or download the audit as JSON. [Run the checks](#reproduce-the-checks) offline with Python. No simulator, GPU or AI service is required.
+
+## Can a completion log verify itself?
+
+A researcher copies the 180 IDs in a [completion log](examples/completed.csv) into a [submission list](examples/copied.csv). Every row matches. A appears to beat B, **80/80 versus 90/100**. But the [original register](examples/submitted.csv) shows 200 submissions. The same 20 jobs, A’s IDs 81–100, disappeared from both files.
+
+[Try the fourth demo](https://tuanminhpham.github.io/research-claim-verifier/?example=roster). Keep the 180 completions fixed and follow these steps.
+
+| Evidence | What changes for the claim that A beats B across all submissions? |
+| --- | --- |
+| [180 copied IDs](https://tuanminhpham.github.io/research-claim-verifier/?example=roster) | **Withheld.** The list omits 20 registered jobs. The percentages describe logged completions only. |
+| [200 registered IDs](https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register) | **Insufficient evidence.** A could reach 80–100%. B is at 90%. |
+| [Include 20 timeouts at 100 ms](https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&timeouts=20) | **Contradicted.** A reaches 80% and B reaches 90%. B leads by ten percentage points. |
+| [Change the deadline to 105 ms](https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&timeouts=20&deadline=105) | **Withheld.** A job still unfinished at 100 ms could finish at 103 ms. [Remove the timeout file](https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&deadline=105) to leave those outcomes unknown. |
+
+**Withheld** means an input check failed before ranking. **Insufficient evidence** means the supplied inputs passed the checks but allow multiple answers to the claim. The [four JSON summaries](examples/roster-decisions.json) include source filenames, a `replay` URL and either a defensible caption or a corrective step. **Download audit** in the demo adds all 200 jobs. A failed check sets `audit` to `null`.
+
+### Reproduce both input errors
+
+These two commands deliberately exit with status 2 and print no ranking. The first identifies 20 missing IDs. The second rejects the 100 ms evidence at 105 ms.
+
+```bash
+python -m claim_verifier examples/copied.csv examples/completed.csv --register examples/submitted.csv
+python -m claim_verifier examples/submitted.csv examples/completed.csv --timeouts examples/timeouts.csv --deadline 105
+```
+
+Run the first command without `--register` to reproduce the misleading `SUPPORTED` result. The verifier explicitly assumes the supplied list is complete in that mode. A register check compares exact pairs of algorithm and ID, so even a substitution that preserves the row count fails. Researchers must still establish that the reference comes from an independent source.
 
 ## Four records for ten SUMO trips
 
@@ -38,9 +65,16 @@ From a checkout of this repository, run the first command with Python 3.9 or lat
 ```bash
 python -m claim_verifier.sumo
 python -m claim_verifier.sumo /path/to/directory
+python -m claim_verifier.sumo --cutoff 10
 ```
 
 The [SUMO adapter](claim_verifier/sumo.py) includes the schedule and four arrivals. Its optional XML check validates the relevant fields of this particular test. It is specific to flow 0 and does not parse arbitrary SUMO scenarios. Use `--cutoff 179` to try a different inclusive cutoff. In the [notebook](ANET_Claim_Audit_SUMO.ipynb), set `xml_directory` to check the same source files from the repository.
+
+### What happens at 10 seconds?
+
+The two logged B trips arrive after 10 s. The three unlogged B trips, `0.6`, `0.8` and `0.9`, are scheduled to depart at 12, 16 and 18 s. None could have arrived by 10 s. B therefore has **0/2 among logged arrivals and 0/5 across the full schedule**. A ranges from 0 to 3 of 5. Of eight remaining assignments, seven give A a win and one gives a tie.
+
+The check rules out an unlogged success only when departure is scheduled **strictly after** the cutoff. An unlogged trip scheduled exactly at the cutoff remains unresolved because the model assumes no minimum journey time. An observed arrival exactly at the cutoff counts as on time. The browser example keeps the cutoff fixed at 180 s.
 
 ## When the edge ranking reverses
 
@@ -81,14 +115,14 @@ cd research-claim-verifier
 python -m claim_verifier examples/submitted.csv examples/completed.csv --timeouts examples/timeouts.csv
 ```
 
-Expected final lines:
+With all 20 timeouts confirmed at 100 ms, the command ends with the following result.
 
 ```text
 Ranking: B
 Claim A > B: CONTRADICTED
 ```
 
-Omit the timeout file to keep the 20 missing outcomes unresolved:
+Omit the timeout file to keep the 20 missing outcomes unresolved.
 
 ```bash
 python -m claim_verifier examples/submitted.csv examples/completed.csv
@@ -99,7 +133,7 @@ Ranking: UNDETERMINED
 Claim A > B: INSUFFICIENT_EVIDENCE
 ```
 
-Use `--left`, `--right` and `--deadline` to change the comparison. Times are in milliseconds. A completion exactly at the deadline counts as on time. Check that any timeout evidence still applies to the chosen deadline.
+Use `--left`, `--right` and `--deadline` to change the comparison. Times are in milliseconds. A completion exactly at the deadline counts as on time. Every timeout must carry the exact audit deadline. If evidence is missing, omit the corresponding row. If a timeout belongs to another deadline, the verifier stops before returning a ranking.
 
 ### Supply your own records
 
@@ -107,9 +141,12 @@ Provide UTF-8 CSVs with the exact headers below. Each pair of algorithm and requ
 
 | Input | Header | Meaning |
 | --- | --- | --- |
-| [Submitted](examples/submitted.csv) | `algorithm,request_id` | Independent roster of **all** eligible jobs. Required. |
+| [Submitted](examples/submitted.csv) | `algorithm,request_id` | Proposed roster of **all** eligible jobs. Required. |
 | [Completed](examples/completed.csv) | `algorithm,request_id,elapsed_ms` | One row per observed completion, including late ones. Required. |
-| [Timeouts](examples/timeouts.csv) | `algorithm,request_id` | Independently confirmed deadline misses with no completion row. Optional. |
+| [Timeouts](examples/timeouts.csv) | `algorithm,request_id,deadline_ms` | Independently confirmed misses at this deadline with no completion row. Optional. |
+| `--register` | `algorithm,request_id` | Authoritative list of expected submissions, independent of the completion log. Optional. |
+
+**Migrating existing timeout files.** Two-column timeout files and Python pairs are no longer accepted. Add the deadline at which each miss was actually confirmed. For example, `A,81,100` records a miss at 100 ms. If you cannot verify the original deadline, leave the outcome unknown. Never relabel a timeout to match a new audit.
 
 The audit rejects duplicate IDs within the same input, outcomes outside the roster, conflicting completion and timeout records, invalid times and empty rosters. A missing row alone cannot establish failure. Verify that the roster covers the intended population and that the clocks, identifiers and observation windows match.
 
@@ -124,7 +161,13 @@ bounds = audit(roster, events, deadline=100)
 
 print(compare(bounds))  # UNDETERMINED: B could win or tie
 print(verdict(bounds))  # CONTRADICTED: A cannot strictly beat B
+
+# A separate record establishes that job A:2 missed the 100 ms deadline.
+confirmed = audit(roster, events, missed=[("A", 2, 100)], deadline=100)
+print(compare(confirmed))  # B
 ```
+
+Use `audit(roster, events, register=reference)` to check a roster against an independent iterable of `(algorithm, request_id)` pairs. A register mismatch, malformed timeout or different deadline raises `ValueError`.
 
 For an algorithm with **N** submitted jobs, **S** confirmed on-time jobs and **U** unknown outcomes, the on-time fraction lies in **[S/N, (S + U)/N]**. The Python implementation compares exact fractions. It allows unequal group sizes.
 
@@ -140,11 +183,11 @@ python -m unittest discover -s tests -v
 python tests/replay_notebook.py
 ```
 
-The 29 Python tests include 19 [original audit](tests/test_verifier.py) and [command-line checks](tests/test_cli.py) plus [10 SUMO tests](tests/test_sumo.py). The replay script executes both trusted repository notebooks and compares the outputs of every code cell with the stored results. Alternatively, open either notebook in Jupyter and choose **Run All**.
+The **44 Python tests** include 30 [audit](tests/test_verifier.py) and [command-line checks](tests/test_cli.py) plus [14 SUMO tests](tests/test_sumo.py). They cover early and inclusive cutoffs, incomplete or substituted IDs, legacy timeout rows and conflicting deadlines. The replay script executes both trusted repository notebooks and compares the outputs of every code cell with the stored results. Alternatively, open either notebook in Jupyter and choose **Run All**.
 
 For the exhaustive check, each algorithm receives three jobs. Each job can be on time, late, timed out or unknown. For all **4⁶ = 4,096** inputs a separate reference implementation tries every success/failure assignment for the unknown jobs. The edge notebook checks the ranking. The Python suite and browser demo also check the strict claim. This finite exercise tests the logic on small batches. It does not estimate the frequency of errors in published studies.
 
-With Node.js 22.7+ and Python on your path, run the [demo tests](tests/test_demo.mjs). They compare all 21 timeout settings with Python, repeat the 4,096-case check, and independently enumerate outcomes for all 729 SUMO control settings and all 12 ways to choose the number of successes among 11 jobs. The 729 settings allow each of six trips to be unknown, on time or missed. The 64 complete assignments allow only the last two choices.
+With Node.js 22.7+ and Python on your path, run the [demo tests](tests/test_demo.mjs). They compare all 21 timeout settings with Python, repeat the 4,096-case check, and independently enumerate outcomes for all 729 SUMO control settings and all 12 ways to choose the number of successes among 11 jobs. The 729 settings allow each of six trips to be unknown, on time or missed. The 64 complete assignments allow only the last two choices. The tests also compare all **eight** source and deadline settings against the Python audit and the four CSVs, then reproduce the four published JSON summaries.
 
 ```bash
 node tests/test_demo.mjs
@@ -158,7 +201,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## Scope and provenance
 
-The [Python verifier](claim_verifier/) checks a supplied roster and evidence. A researcher must establish the population, identifiers, deadline and observation window independently. Copying the 180 completion IDs into the submission list would hide the same 20 missing jobs in both inputs. The prototype would then endorse A. It cannot establish that a roster is complete from those two files alone.
+The [Python verifier](claim_verifier/) checks a supplied roster and evidence. A researcher must establish the population, identifiers, deadline and observation window independently. The optional register check detects missing or extra IDs. Two lists copied from one incomplete log could still agree. The verifier cannot establish their independence or verify the origin of a recorded deadline.
 
 The edge records are synthetic. The 48 masking examples in the SUMO notebook are teaching exercises built from 16 toy runs. They are separate from any future held-out evaluation. The SUMO grouping and caption are our illustration. The upstream test intentionally samples records.
 

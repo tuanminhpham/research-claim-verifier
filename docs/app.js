@@ -1,3 +1,4 @@
+import {rosterQuery, rosterReport} from "./roster.js";
 import {scenario, selfCheck} from "./verifier.js";
 import {sumoScenario, recoveryScenario, original, source, presets as tripPresets, missingIds, cutoff} from "./cases.js";
 
@@ -264,15 +265,78 @@ function initRecovery(params) {
   update(/^(?:[0-9]|1[01])$/.test(n) ? Number(n) : 5);
 }
 
+function initRoster(params) {
+  const controls = document.querySelectorAll("#roster [data-setting]");
+  const choice = {
+    source: params.get("source") === "register" ? "register" : "copied",
+    timeouts: params.get("timeouts") === "20" ? 20 : 0,
+    deadline: params.get("deadline") === "105" ? 105 : 100
+  };
+  let result;
+  const status = {
+    omitted: ["omitted", "Omitted from list", "The copied list leaves out 20 submissions. Each outlined tile is a job missing from both the log and the proposed list."],
+    invalid: ["invalid", "Wrong deadline", "The timeout file covers these jobs at 100 ms. Their status at 105 ms is unknown."],
+    "?": ["unresolved", "Unknown", "The register includes these jobs, but there is no completion or timeout evidence for them."],
+    X: ["X", "Confirmed timeout", "All 20 jobs have separate timeout records at the requested deadline."]
+  };
+  function drawGroup(name) {
+    const jobs = result.jobs.filter(j => j.id.startsWith(name + ":"));
+    const tiles = jobs.map(j => '<i class="' + (j.state === "?" ? "unresolved" : j.state) + '"></i>');
+    const included = jobs.filter(j => j.state !== "omitted").length;
+    return '<div class="batch"><b>Scheduler ' + name + '</b><span>' + included + ' of 100 IDs listed</span>' +
+      '<div class="tiles" aria-hidden="true">' + tiles.join("") + '</div></div>';
+  }
+  function renderRoster() {
+    result = rosterReport(choice);
+    const {deadline, audit, submitted, expected, logged} = result;
+    share(rosterQuery(result));
+    for (const btn of controls) {
+      btn.setAttribute("aria-pressed", String(choice[btn.dataset.setting]) === btn.value);
+    }
+    byId("coverage").textContent = submitted + " of " + expected + " IDs listed";
+    byId("roster-map").innerHTML = drawGroup("A") + drawGroup("B");
+    const [key, label, detail] = status[result.jobs.find(j => j.id === "A:81").state];
+    byId("roster-key").className = key;
+    byId("roster-legend").textContent = label;
+    byId("roster-detail").textContent = detail;
+
+    if (audit) {
+      badge("roster-verdict", audit.claim);
+      byId("roster-basis").textContent = "All submitted jobs · " + deadline + " ms";
+      byId("roster-bars").innerHTML = bar("A", audit.a, true, "A") + bar("B", audit.b, true, "B");
+    } else {
+      byId("roster-verdict").className = "badge withheld";
+      byId("roster-verdict").textContent = "Withheld";
+      byId("roster-basis").textContent = "Logged completions only · " + deadline + " ms";
+      byId("roster-bars").innerHTML = bar("A", logged.A, false, "A") + bar("B", logged.B, false, "B");
+    }
+    byId("roster-heading").textContent = result.heading;
+    byId("roster-reason").textContent = result.reviewNote;
+    byId("roster-label").textContent = audit ? "A defensible caption" : "How to resolve the warning";
+    byId("roster-caption").textContent = result.caption ?? result.nextStep;
+  }
+  for (const btn of controls) btn.onclick = () => {
+    const prop = btn.dataset.setting;
+    choice[prop] = prop === "source" ? btn.value : Number(btn.value);
+    renderRoster();
+  };
+  byId("roster-export").onclick = () => download(result, "roster-" + result.submitted + "-ids-" + result.timeouts + "-timeouts-" + result.deadline + "ms.json");
+  renderRoster();
+}
+
 const params = new URLSearchParams(location.search);
-const view = params.get("example") === "eleven" ? "eleven"
+const view = params.get("example") === "roster" ? "roster"
+  : params.get("example") === "eleven" ? "eleven"
   : params.has("timeouts") || params.get("example") === "edge" ? "edge" : "sumo";
 document.querySelector('[data-view="' + view + '"]').setAttribute("aria-current","page");
 byId(view).hidden = false;
 if (view === "sumo") initTrips(params);
 if (view === "eleven") initRecovery(params);
-if (view === "edge") {
+if (view === "edge" || view === "roster") {
   byId("notebook").href = byId("notebook").href.replace("ANET_Claim_Audit_SUMO", "Edge-Denominator-Audit");
+}
+if (view === "roster") initRoster(params);
+if (view === "edge") {
   const requested = params.get("timeouts") || "";
   render(/^(?:[0-9]|1[0-9]|20)$/.test(requested) ? Number(requested) : 20);
 }

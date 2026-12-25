@@ -74,6 +74,9 @@ def evaluate(schedule: dict[str, int], arrivals: dict[str, int],
 
     Keep the schedule fixed. A caller may supply alternative or partial arrivals.
     A and B are the first and last five scheduled vehicles, respectively.
+    An unlogged trip scheduled after the cutoff cannot arrive in time. All
+    other unlogged trips remain unknown: this model assumes no travel-time
+    lower bound beyond the scheduled departure.
     """
     if schedule != _SCHEDULE:
         raise ValueError("Expected the ten scheduled vehicles of flow 0")
@@ -85,11 +88,21 @@ def evaluate(schedule: dict[str, int], arrivals: dict[str, int],
 
     roster = [("A" if i < 5 else "B", key)
               for i, key in enumerate(sorted(schedule, key=schedule.get))]
-    # Convert both absolute times and the cutoff to milliseconds for the core.
-    events = [(g, key, arrivals[key] * 1000) for g, key in roster if key in arrivals]
-    ranges = audit(roster, events, deadline=cutoff * 1000)
-    states = "".join("?" if key not in arrivals else "1" if arrivals[key] <= cutoff else "0"
-                     for _, key in roster)
+    # Use the same evidence for the rate bounds and the enumeration. Keep
+    # scheduled misses separate from observed arrivals, even for early cutoffs.
+    deadline_ms = cutoff * 1000
+    events, missed, outcomes = [], [], []
+    for group, key in roster:
+        if key in arrivals:
+            events.append((group, key, arrivals[key] * 1000))
+            outcomes.append("1" if arrivals[key] <= cutoff else "0")
+        elif schedule[key] > cutoff:
+            missed.append((group, key, deadline_ms))
+            outcomes.append("0")
+        else:
+            outcomes.append("?")
+    ranges = audit(roster, events, missed, deadline=deadline_ms)
+    states = "".join(outcomes)
     return states[:5], states[5:], ranges
 
 
@@ -113,17 +126,22 @@ def main():
     parser.add_argument("--cutoff", type=int, default=180, help="inclusive simulation second")
     args = parser.parse_args()
     try:
-        a, b, ranges = evaluate(*load_example(args.directory), cutoff=args.cutoff)
+        schedule, arrivals = load_example(args.directory)
+        a, b, ranges = evaluate(schedule, arrivals, cutoff=args.cutoff)
     except (OSError, ET.ParseError, ValueError) as exc:
         parser.error(str(exc))
 
     print("Source:", "checked XML fields" if args.directory else "embedded extraction")
     print(f"Arrival by {args.cutoff} s: 1 = yes, 0 = no, ? = unknown")
-    for group, states in (("A", a), ("B", b)):
+    ids = sorted(schedule, key=schedule.get)
+    for group, states, keys in (("A", a, ids[:5]), ("B", b, ids[5:])):
         lo, hi = ranges[group]
-        observed = states.count("1") + states.count("0")
+        observed = sum(key in arrivals for key in keys)
         print(f"{group}: {states}  recorded {states.count('1')}/{observed}, "
               f"all scheduled {float(lo):.0%} to {float(hi):.0%}")
+        excluded = [key for key, s in zip(keys, states) if key not in arrivals and s == "0"]
+        if excluded:
+            print("   Unrecorded misses scheduled after cutoff:", ", ".join(excluded))
     counts = completion_counts(a, b)
     print(f"{sum(counts.values())} possible assignments: A wins {counts['A']}, "
           f"B wins {counts['B']}, ties {counts['TIE']}. These are not probabilities.")

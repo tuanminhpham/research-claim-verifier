@@ -23,7 +23,7 @@ class TestClaim(unittest.TestCase):
         self.submitted = list(product("AB", range(1, 101)))
         self.completed = [("A", i, 80) for i in range(1, 81)]
         self.completed += [("B", i, 100 if i <= 90 else 110) for i in range(1, 101)]
-        self.timeouts = [("A", i) for i in range(81, 101)]
+        self.timeouts = [("A", i, 100) for i in range(81, 101)]
 
     def test_ranking(self):
         self.assertEqual(on_time(self.completed), {"A": 100, "B": 90})
@@ -47,7 +47,7 @@ class TestClaim(unittest.TestCase):
     def test_confirmed_extra_timeout(self):
         events = [("A", 1, 100)]
         first = audit([("A", 1)], events)
-        second = audit([("A", 1), ("A", 2)], events, [("A", 2)])
+        second = audit([("A", 1), ("A", 2)], events, [("A", 2, 100)])
         self.assertEqual((first["A"][0], second["A"][0]), (1, Fraction(1, 2)))
         self.assertEqual(on_time(events)["A"], 100)
 
@@ -63,11 +63,11 @@ class TestClaim(unittest.TestCase):
 
     def test_conflicting_outcome_rejected(self):
         with self.assertRaises(ValueError):
-            audit(self.submitted, self.completed, [("A", 1)])
+            audit(self.submitted, self.completed, [("A", 1, 100)])
 
     def test_no_completions_and_tie(self):
         roster = [("A", 1), ("B", 1)]
-        bounds = audit(roster, [], roster)
+        bounds = audit(roster, [], [(*key, 100) for key in roster])
         self.assertEqual(compare(bounds), "TIE")
         self.assertEqual(verdict(bounds), "CONTRADICTED")
 
@@ -91,7 +91,7 @@ class TestExhaustive(unittest.TestCase):
         for states in product("WLX?", repeat=6):
             events = [(*key, 100 if s == "W" else 101)
                       for key, s in zip(roster, states) if s in "WL"]
-            missed = [key for key, s in zip(roster, states) if s == "X"]
+            missed = [(*key, 100) for key, s in zip(roster, states) if s == "X"]
             expected = possible_rankings(states)
             rank = next(iter(expected)) if len(expected) == 1 else "UNDETERMINED"
             if expected == {"A"}:
@@ -112,7 +112,7 @@ class TestBoundaries(unittest.TestCase):
         roster = list(product("AB", range(1, 101)))
         events = [("A", i, 99) for i in range(1, 81)]
         events += [("B", i, 100 if i <= 90 else 110) for i in range(1, 101)]
-        bounds = audit(roster, events, [("A", i) for i in range(81, 91)])
+        bounds = audit(roster, events, [("A", i, 100) for i in range(81, 91)])
         self.assertEqual(bounds["A"][1], bounds["B"][0])
         self.assertEqual(compare(bounds), "UNDETERMINED")
         self.assertEqual(verdict(bounds), "CONTRADICTED")
@@ -131,8 +131,8 @@ class TestBoundaries(unittest.TestCase):
         for rows, events, missed in [
             ([], [], []), (roster * 2, [], []), ([("", 1)], [], []),
             ([("A", "")], [], []), ([("A", " 1")], [], []),
-            (roster, [("B", 1, 10)], []), (roster, [], [("A", 2)]),
-            (roster, [], roster * 2),
+            (roster, [("B", 1, 10)], []), (roster, [], [("A", 2, 100)]),
+            (roster, [], [("A", 1, 100)] * 2),
         ]:
             with self.subTest(rows=rows, events=events, missed=missed):
                 with self.assertRaises(ValueError):
@@ -152,3 +152,47 @@ class TestBoundaries(unittest.TestCase):
             compare(bounds)
         with self.assertRaises(ValueError):
             verdict(bounds, "A", "A")
+
+
+class TestEvidence(unittest.TestCase):
+    roster = [("A", "1"), ("B", "1")]
+
+    def test_exact_timeout_deadline(self):
+        misses = [("A", "1", "100.0")]
+        bounds = audit(self.roster, [], misses, deadline=100)
+        self.assertEqual(bounds["A"], (0, 0))
+        self.assertEqual(bounds["B"], (0, 1))
+        for deadline in (99, 105, "100.00000000000000001"):
+            with self.subTest(deadline=deadline):
+                with self.assertRaisesRegex(ValueError, "Timeout deadline mismatch"):
+                    audit(self.roster, [], misses, deadline=deadline)
+
+    def test_mixed_timeout_deadlines(self):
+        misses = [("A", "1", "100"), ("B", "1", "105")]
+        with self.assertRaisesRegex(ValueError, "mismatch.*105 ms.*100 ms"):
+            audit(self.roster, [], iter(misses))
+
+    def test_missing_or_invalid_timeout_deadline(self):
+        rows = [("A", "1")] + [("A", "1", t) for t in ("", None, "NaN", "inf", -1, "100ms")]
+        for row in rows:
+            with self.subTest(row=row):
+                with self.assertRaisesRegex(ValueError, "deadline_ms"):
+                    audit(self.roster, [], [row])
+
+    def test_register_order_and_algorithm_scoping(self):
+        events = [("A", "1", 100)]
+        expected = audit(self.roster, events)
+        self.assertEqual(audit(self.roster, events, register=reversed(self.roster)), expected)
+        self.assertEqual(expected["B"], (0, 1))
+
+    def test_register_same_size_wrong_key(self):
+        for register in [[("A", "1"), ("B", "01")], [("A", "1"), ("C", "1")]]:
+            with self.subTest(register=register):
+                with self.assertRaisesRegex(ValueError, "1 missing from roster.*1 extra in roster"):
+                    audit(self.roster, [], register=register)
+
+    def test_invalid_register(self):
+        for register in [[], self.roster * 2, [("A", "1"), ("B", " ")]]:
+            with self.subTest(register=register):
+                with self.assertRaises(ValueError):
+                    audit(self.roster, [], register=register)
