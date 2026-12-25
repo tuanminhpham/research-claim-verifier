@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#123c3d">
+  <meta name="description" content="See how 20 missing jobs can reverse a comparison of two edge schedulers. Review the evidence and test all 4,096 small cases in your browser.">
+  <title>Research Claim Verifier · ANET Lab</title>
+  <link rel="icon" type="image/svg+xml" href="./mark.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+<header>
+  <div class="frame mast">
+    <a class="brand" href="./"><img src="./mark.svg" alt="" width="34" height="34">Research Claim Verifier</a>
+    <nav aria-label="Project resources">
+      <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/Edge-Denominator-Audit.ipynb">Notebook <span aria-hidden="true">↗</span></a>
+      <a href="https://github.com/tuanminhpham/research-claim-verifier">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+<main class="frame">
+  <div class="intro">
+    <div class="kicker"><span class="pulse"></span> ANET LAB · PTIT <span class="slash">/</span> SYNTHETIC EXPERIMENT</div>
+    <h1>Which algorithm really wins?</h1>
+    <p>Two edge schedulers each receive 100 jobs. A chart claims that <strong>A finishes a larger share of all jobs within 100 ms than B.</strong> But 20 of A’s jobs are missing from the completion log.</p>
+  </div>
+  <noscript>This demo requires JavaScript. The notebook linked above includes the results and calculations.</noscript>
+  <section class="evidence" aria-labelledby="control-label">
+    <div class="ev-top">
+      <h2 id="control-label">How many missing jobs are confirmed timeouts?</h2>
+      <div class="presets" role="group" aria-label="Evidence presets">
+        <button data-k="0">None</button><button data-k="10">10</button><button data-k="11">11</button><button data-k="20">All 20</button>
+      </div>
+    </div>
+    <div class="rail">
+      <div class="control">
+        <button id="less" aria-label="Remove one confirmed timeout">−</button>
+        <input type="range" min="0" max="20" step="1" value="20" id="k" aria-labelledby="control-label">
+        <button id="more" aria-label="Add one confirmed timeout">+</button>
+      </div>
+      <div class="counts"><b id="confirmed">20</b> confirmed <span></span> <b id="unknown">0</b> unknown</div>
+    </div>
+  </section>
+  <div class="comparison">
+    <section class="panel original" aria-labelledby="original-heading">
+      <div class="kicker">01 <span></span> COMPLETION LOG</div>
+      <h2 id="original-heading">Among completed jobs</h2>
+      <div class="data" id="completed"></div>
+      <div class="finding">
+        <h3>A leads by 10 percentage points</h3>
+        <p>Both original tests pass. The calculation excludes all 20 missing jobs, so it only answers a question about completed jobs.</p>
+      </div>
+    </section>
+    <section class="panel audit" aria-labelledby="audit-heading">
+      <div class="kicker">02 <span></span> INDEPENDENT CHECK</div>
+      <h2 id="audit-heading">Among all submitted jobs</h2>
+      <div class="data" id="submitted"></div>
+      <div class="finding" aria-live="polite" aria-atomic="true">
+        <h3 id="rank"></h3>
+        <p id="explanation"></p>
+      </div>
+    </section>
+  </div>
+  <div class="verdict">
+    <div class="claim"><span class="kicker">CLAIM &nbsp; A &gt; B</span><strong id="verdict"></strong></div>
+    <button class="export" id="export"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2v11m-5-5 5 5 5-5M3 13v4h14v-4"/></svg>Download audit <small>JSON</small></button>
+  </div>
+  <div class="study">
+    <details id="records">
+      <summary>Inspect the 200 submitted jobs</summary>
+      <div class="inside">
+        <p>Each square represents one job in submission order. The completion log stays fixed as you vary the independent timeout evidence.</p>
+        <div id="map"></div>
+        <div class="legend"><span><i class="W"></i>On time</span><span><i class="L"></i>Late</span><span><i class="X"></i>Confirmed timeout</span><span><i class="unresolved"></i>Unknown</span></div>
+        <p id="ids"></p>
+        <a href="https://github.com/tuanminhpham/research-claim-verifier/tree/main/examples">See the original CSV records ↗</a>
+      </div>
+    </details>
+    <details>
+      <summary>Why does the 11th timeout matter?</summary>
+      <div class="inside">
+        <p>A has 80 confirmed successes. If <em>k</em> missing jobs timed out, at most 20 − <em>k</em> additional jobs could have finished on time. B’s rate is fixed at 90%.</p>
+        <p>At <strong>10</strong> timeouts, A’s best possible rate is 90%. A can tie B, but cannot beat it. At <strong>11</strong>, the upper bound falls to 89%. B wins even if every remaining unknown job succeeded.</p>
+        <p>The hatched portion of a bar shows the full range allowed by the missing records. These bounds apply to this batch alone. They do not estimate performance on future jobs.</p>
+      </div>
+    </details>
+    <details id="verification">
+      <summary>Test the rule on 4,096 small cases</summary>
+      <div class="inside">
+        <p>Give each algorithm three jobs. Each job is on time, late, timed out or unknown. For all 4⁶ inputs, a separate procedure tries every way the unknowns could resolve and checks both the ranking and the strict claim A &gt; B.</p>
+        <button id="check">Run all 4,096 cases</button>
+        <p role="status" id="report"></p>
+        <p>This checks the browser implementation on small synthetic inputs. The Python suite repeats the check separately. Agreement cannot tell us how often real research software makes this mistake.</p>
+      </div>
+    </details>
+  </div>
+</main>
+<footer class="frame"><a href="https://anet-lab.github.io/">ANET Lab · PTIT, Vietnam ↗</a><span>Research prototype · Runs locally in your browser</span></footer>
+</body>
+</html>
