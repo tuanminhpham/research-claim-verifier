@@ -7,7 +7,7 @@ const fields = new Map([
   ["eleven", ["successes", "deadline"]],
   ["roster", ["source", "timeouts", "deadline"]],
   ["runs", ["run", "log", "deadline"]],
-  ["joint", ["n", "digits"]]
+  ["joint", ["n", "digits", "mode"]]
 ]);
 
 export function replayView(params) {

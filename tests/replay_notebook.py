@@ -1,4 +1,4 @@
-"""Replay the three trusted repository notebooks offline without Jupyter."""
+"""Replay the four trusted repository notebooks offline without Jupyter."""
 
 import contextlib
 import io
@@ -12,6 +12,7 @@ NOTEBOOKS = (
     "Edge-Denominator-Audit.ipynb",
     "ANET_Claim_Audit_SUMO.ipynb",
     "Joint-Caption-Consistency.ipynb",
+    "CSV-to-Caption.ipynb",
 )
 
 

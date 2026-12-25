@@ -1,0 +1,88 @@
+{
+  "schema": "rcv-caption-1",
+  "run_id": "edge-01",
+  "deadline_ms": "100",
+  "rule": "All registered jobs. Elapsed time <= deadline. Compare exact rates. Round once to the printed precision, ties to even.",
+  "assumptions": [
+    "The register is independent, complete and authoritative.",
+    "Both groups use a common clock origin and observation window.",
+    "Unresolved outcomes may vary independently.",
+    "The supplied run label matches every row. Labels alone cannot prove origin."
+  ],
+  "original_caption": "A had a higher on-time rate than B. A's rate rounds to 100.0%. B's rate rounds to 90.0%.",
+  "revised_caption": "B had a higher on-time rate than A. A met the deadline for 8 of 10 jobs (80.0%). B's rate rounds to 90.0%.",
+  "verdict": {
+    "ranking": "none",
+    "rate_a": "none",
+    "rate_b": "all",
+    "joint": "none",
+    "witness": null
+  },
+  "reason": "No attainable count matches the printed rate for A.",
+  "groups": {
+    "A": {
+      "total": 10,
+      "confirmed_on_time": 8,
+      "unknown": 0,
+      "printed_percent": "100.0",
+      "matching_success_counts_inclusive": null,
+      "late_ids": [],
+      "timeout_ids": [
+        "009",
+        "010"
+      ],
+      "unresolved_ids": []
+    },
+    "B": {
+      "total": 10,
+      "confirmed_on_time": 9,
+      "unknown": 0,
+      "printed_percent": "90.0",
+      "matching_success_counts_inclusive": [
+        9,
+        9
+      ],
+      "late_ids": [
+        "010"
+      ],
+      "timeout_ids": [],
+      "unresolved_ids": []
+    }
+  },
+  "sources": {
+    "submitted": {
+      "path": "examples/caption/submitted.csv",
+      "sha256": "0969515fa5d038c9a369fd7ecfeb62a855e265c1a8c5808779dfb0e751d945f4"
+    },
+    "completed": {
+      "path": "examples/caption/completed.csv",
+      "sha256": "57805176d1528b0f7a2e699d9b9f2fcd52b6cfc12b6861ae7f6f651aa2c2d305"
+    },
+    "register": {
+      "path": "examples/caption/register.csv",
+      "sha256": "ddc1d7c60b4a00b77d6e86f3a612d62cb5bda64f2a76ac0ad9d82e70804e351f"
+    },
+    "timeouts": {
+      "path": "examples/caption/timeouts.csv",
+      "sha256": "4f532fce3e167161c889b81c40d8fe5bcffaac89b8fa19630edcf0804af8f9b6"
+    }
+  },
+  "replay_argv": [
+    "python",
+    "-m",
+    "claim_verifier.caption",
+    "examples/caption/submitted.csv",
+    "examples/caption/completed.csv",
+    "--register",
+    "examples/caption/register.csv",
+    "--deadline",
+    "100",
+    "--rates",
+    "100.0",
+    "90.0",
+    "--run-id",
+    "edge-01",
+    "--timeouts",
+    "examples/caption/timeouts.csv"
+  ]
+}

@@ -1,6 +1,12 @@
 # Evaluating a caption checker on unseen records
 
-This is a proposed replication protocol. The [six demos](README.md), their variants, the 48 synthetic teaching cases and preliminary user sessions are excluded from the evaluation. This document reports no pilot measurements or held-out results.
+This is a proposed replication protocol. The [six demos](README.md), their variants, the 48 synthetic teaching cases, the eight matched pairs below and any preliminary user sessions are excluded from the evaluation. This document reports no pilot measurements or held-out results.
+
+## Keep the matched controls separate
+
+The [eight pairs](examples/matched-controls.json) test one specific conflict. The same rounded rates and the same three individual labels can accompany opposite joint verdicts. Each pair includes one feasible and one infeasible caption. The 80.0% and 100.0% pairs also appear in Demo 6.
+
+Run `python -m claim_verifier.controls`. The separate checks test a possible strict lead, the feasibility of each rate within its evidence and the order of the printed rates. The joint check must use one pair of counts. Independent enumeration supplies the reference verdict and all admissible witnesses. The test requires eight detected conflicts, zero rejected feasible captions and a valid pair for every feasible caption. Replaying the same 16 cases through [CSV](CSV-to-Caption.ipynb) checks integration and adds no independent cases.
 
 ## Freeze the inputs
 
@@ -19,7 +25,7 @@ Use the strict claim A > B with the two logged rates at one decimal place. Two r
 | Separate integer and precision checks | Can each printed rate occur at the stated sample size, first without and then with evidence restrictions? |
 | Joint check | Does one assignment satisfy all three clauses? Can the checker supply the counts or explain the conflict? |
 
-Score each clause and the conjunction separately. A correct full review gets all four labels right and supplies a valid pair when possible. Record false endorsements, false alarms, unjustified refusals, crashes and uncertain claims reported as certain. For revisions, retain each guaranteed clause, flag unsupported additions and count how often a defensible clause was dropped. Report paired differences by run and publish individual counts. A balanced exercise cannot estimate error prevalence in papers.
+Report equal printed rates separately. At a common precision, different feasible printed rates already imply an order under the same monotone rounding rule. Score each clause and the conjunction separately. A correct full review gets all four labels right and supplies a valid pair when possible. Record false endorsements, false alarms, unjustified refusals, crashes and uncertain claims reported as certain. For revisions, retain each guaranteed clause, flag unsupported additions and count how often a defensible clause was dropped. Report paired differences by run and publish individual counts. A balanced exercise cannot estimate error prevalence in papers.
 
 ## Keep generated captions separate
 

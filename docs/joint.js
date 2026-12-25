@@ -1,10 +1,14 @@
-// The demo enumerates four binary outcomes. Python inverts rounding intervals
+// The demo enumerates each unresolved outcome. Python inverts rounding intervals
 // instead, so the two implementations can check one another.
-import {validateKeys} from "./params.js?v=5";
-import {provenance} from "./provenance.js?v=5";
+import {validateKeys} from "./params.js?v=6";
+import {provenance} from "./provenance.js?v=6";
 
 const maxJobs = 1000000;
-const modes = ["++", "+−", "−+", "−−"]; // order of two unknown jobs per group
+function masks(unknown) {
+  // The position of each + or − identifies a particular unresolved job.
+  return Array.from({length: 2 ** unknown}, (_, i) =>
+    i.toString(2).padStart(unknown, "0").replaceAll("0", "+").replaceAll("1", "−"));
+}
 const hits = mask => [...mask].filter(c => c === "+").length;
 const level = (k, total) => k === 0 ? "none" : k === total ? "all" : "some";
 
@@ -18,6 +22,16 @@ export function jointOptions(params) {
       throw new RangeError(`Choose one integer for ${key} between ${min} and ${max}.`);
     }
     return n;
+  }
+  const modes = params.getAll("mode");
+  if (modes.length > 1 || (modes.length && !["80", "100"].includes(modes[0]))) {
+    throw new RangeError("Choose one mode: 100 or 80.");
+  }
+  if (modes[0] === "80") {
+    const n = integer("n", 1000, 1000, 3000);
+    const digits = integer("digits", 1, 1, 1);
+    validateBatch(n, digits);
+    return {mode:"80", n, digits};
   }
   return {n: integer("n", 1999, 2, maxJobs), digits: integer("digits", 1, 0, 2)};
 }
@@ -35,11 +49,20 @@ export function percent(k, n, digits) {
   return digits ? s.slice(0, -digits) + "." + s.slice(-digits) : s;
 }
 
-export function jointScenario(n, digits) {
-  if (n < 2) throw new RangeError("Two jobs per group are unresolved.");
-  const printed = percent(n, n, digits);
-  const groups = modes.map(mask => {
-    const successes = n - 2 + hits(mask);
+function validateBatch(n, digits) {
+  if (![1000, 3000].includes(n) || digits !== 1) {
+    throw new RangeError("The 80.0% example uses 1,000 or 3,000 jobs and one decimal place.");
+  }
+}
+
+export function jointScenario(n, digits, mode = "100") {
+  if (mode === "80") validateBatch(n, digits);
+  else if (mode !== "100" || n < 2) throw new RangeError("Choose a valid example and group size.");
+  const unknown = mode === "80" ? n / 1000 : 2;
+  const known = mode === "80" ? 799 * unknown : n - unknown;
+  const printed = percent(known + unknown, n, digits);
+  const groups = masks(unknown).map(mask => {
+    const successes = known + hits(mask);
     return {mask, successes, rate: percent(successes, n, digits)};
   });
   const assignments = [];
@@ -53,9 +76,15 @@ export function jointScenario(n, digits) {
   }
   const total = assignments.length;
   const verdicts = Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, level(v, total)]));
-  const witness = assignments.slice().reverse().find(row => row.joint && row.a.successes === n);
-  return {n, digits, printed, counts, total, verdicts, assignments,
-    witness: witness ? [witness.a.successes, witness.b.successes] : null};
+  const match = assignments.filter(row => row.joint);
+  const pairCount = rows => new Set(rows.map(r => r.a.successes + "," + r.b.successes)).size;
+  // As in the Python checker, choose the strongest admissible lead.
+  const best = match.reduce((lead, r) =>
+    !lead || r.a.successes - r.b.successes > lead.a.successes - lead.b.successes ? r : lead, null);
+  return {mode, n, digits, printed, counts, total, verdicts, assignments,
+    groupInputs: {totalPerGroup:n, onTimePerGroup:known, unknownPerGroup:unknown},
+    compatibleCountPairs: pairCount(match), totalCountPairs: pairCount(assignments),
+    witness: best ? [best.a.successes, best.b.successes] : null};
 }
 
 export function rateExamples() {
@@ -71,23 +100,35 @@ export function rateExamples() {
   });
 }
 
-export function jointReport(n, digits) {
-  const s = jointScenario(n, digits);
+export function jointReport(n, digits, mode = "100") {
+  const s = jointScenario(n, digits, mode);
+  const {onTimePerGroup: known, unknownPerGroup: unknown} = s.groupInputs;
   const claim = `A had a higher on-time rate than B. Both rates rounded to ${s.printed}%.`;
-  const explanation = s.witness
-    ? `A can have ${n} on-time jobs and B can have ${s.witness[1]}. Both rates round to ${s.printed}%. The records also allow a tie or a B win.`
-    : `One miss gives ${n-1}/${n}, which rounds to ${percent(n-1,n,digits)}%. Both groups would need perfect records to show ${s.printed}%, forcing a tie.`;
+  const batch = mode === "80";
+  const query = batch ? "mode=80&n=" + n : "n=" + n + "&digits=" + digits;
+  const command = batch ? "--mode 80 --n " + n : "--n " + n + " --digits " + digits;
+  const evidence = batch ? {
+    logged: {onTime:known, total:n-unknown, printed:percent(known, n-unknown, digits)},
+    bounds: [percent(known, n, digits), percent(known+unknown, n, digits)],
+    explanation: s.witness
+      ? "Both 2,399 and 2,400 on-time jobs round to 80.0%. A can lead only with 2,400 against 2,399. Any one of B’s three unresolved jobs can be the miss, so three assignments give that same pair."
+      : "Only 800 on-time jobs out of 1,000 round to 80.0%. Both schedulers would need exactly 800, forcing a tie. Each clause is possible on its own.",
+    revision: `Each scheduler’s on-time rate is between 79.9% and 80.0% across all ${n} jobs. Either scheduler could lead, or they could tie.`
+  } : {
+    explanation: s.witness
+      ? `A can have ${n} on-time jobs and B can have ${s.witness[1]}. Both rates round to ${s.printed}%. The records also allow a tie or a B win.`
+      : `One miss gives ${n-1}/${n}, which rounds to ${percent(n-1,n,digits)}%. Both groups would need perfect records to show ${s.printed}%, forcing a tie.`,
+    revision: `Each group has ${n-2} confirmed on-time jobs out of ${n}, with two outcomes unresolved. The evidence does not establish a winner.`
+  };
   return {
-    ...provenance("joint-" + n + "-" + digits, ["docs/joint.js"]),
-    experiment: "Synthetic equal groups, two unknown jobs each. Each unknown can vary freely.",
-    groupInputs: {totalPerGroup:n, onTimePerGroup:n-2, unknownPerGroup:2},
-    rule: "Strict lead on unrounded rates. Report percentages rounded once, ties to even.",
-    maskKey: "+ met the deadline, − missed it. Positions identify the two unknown jobs.",
-    note: "Counts refer to assignments. No likelihoods are assumed.",
-    claim, explanation,
-    revision: `Each group has ${n-2} confirmed on-time jobs out of ${n}, with two outcomes unresolved. The evidence does not establish a winner.`,
-    replay: "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=" + n + "&digits=" + digits,
-    command: "python -m claim_verifier.joint --n " + n + " --digits " + digits,
+    ...provenance(batch ? "joint-80-" + n : "joint-" + n + "-" + digits, ["docs/joint.js"], "rcv-demo-6"),
+    experiment: "Synthetic equal groups. Each unresolved job can vary freely.",
+    rule: "Strict lead on unrounded rates across all jobs. Round once, ties to even.",
+    maskKey: "+ met the deadline, − missed it. Positions identify unresolved jobs.",
+    note: "Counts refer to assignments. Multiple assignments may give the same pair of success counts. No likelihoods are assumed.",
+    claim, ...evidence,
+    replay: "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&" + query,
+    command: "python -m claim_verifier.joint " + command,
     ...s
   };
 }

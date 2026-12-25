@@ -7,8 +7,8 @@
   <meta name="description" content="Test a claim with incomplete records. Explore SUMO trips, edge jobs, missing records, swapped runs and joint caption consistency.">
   <title>Research Claim Verifier · ANET Lab</title>
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
-  <link rel="stylesheet" href="./style.css?v=5">
-  <script type="module" src="./app.js?v=5"></script>
+  <link rel="stylesheet" href="./style.css?v=6">
+  <script type="module" src="./app.js?v=6"></script>
 </head>
 <body>
 <header>
@@ -389,10 +389,16 @@
     <div class="intro">
       <div class="kicker"><span class="pulse"></span> ANET LAB · PTIT <span class="slash">/</span> JOINT CAPTION CONSISTENCY</div>
       <h1>Can all three claims be true together?</h1>
-      <p>Each scheduler has two jobs with unknown outcomes. Every other job met its deadline. Check this caption against the same four missing outcomes.</p>
+      <p id="joint-intro"></p>
     </div>
     <section class="evidence joint-controls" aria-label="Experiment settings">
       <fieldset>
+        <legend>Example</legend>
+        <div class="presets">
+          <button data-mode="100">Near 100%</button><button data-mode="80">Same bounds · 80.0%</button>
+        </div>
+      </fieldset>
+      <fieldset id="joint-near">
         <legend>Jobs per scheduler</legend>
         <div class="presets">
           <button data-jobs="1999">1,999</button><button data-jobs="2000">2,000</button>
@@ -400,12 +406,23 @@
           <input id="joint-n" type="number" inputmode="numeric" min="2" max="1000000" step="1" required value="1999" aria-describedby="joint-error" aria-label="Custom number of jobs per scheduler">
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset id="joint-precision">
         <legend>Printed precision</legend>
         <div class="presets">
           <button data-digits="0">100%</button><button data-digits="1">100.0%</button><button data-digits="2">100.00%</button>
         </div>
       </fieldset>
+      <fieldset id="joint-batch" hidden>
+        <legend>Jobs per scheduler</legend>
+        <div class="presets">
+          <button data-batch="1000">1,000</button><button data-batch="3000">3,000</button>
+        </div>
+      </fieldset>
+      <dl id="joint-evidence" aria-live="polite" hidden>
+        <div><dt>Per scheduler</dt><dd id="joint-observed"></dd></div>
+        <div><dt>Logged jobs only</dt><dd id="joint-logged"></dd></div>
+        <div><dt>All jobs · rate bounds</dt><dd id="joint-bounds"></dd></div>
+      </dl>
       <p id="joint-error" role="alert" hidden>Enter a whole number from 2 to 1,000,000 without spaces or commas.</p>
     </section>
     <div id="joint-results">
@@ -422,13 +439,14 @@
           <div class="finding">
             <h3 id="joint-verdict"></h3>
             <p id="joint-reason"></p>
+            <p id="joint-pairs"></p>
           </div>
         </section>
         <section class="panel original joint-map" aria-labelledby="joint-map-title">
-          <div class="kicker">FOUR UNKNOWN JOBS · 16 ASSIGNMENTS</div>
+          <div class="kicker" id="joint-kicker"></div>
           <div class="result-line"><h2 id="joint-map-title"></h2><strong id="joint-total"></strong></div>
           <p class="joint-key">Rows show A, columns show B. <b>+</b> means on time and <b>−</b> means a miss. A check mark means the selected condition holds.</p>
-          <table id="joint-grid" aria-label="Assignments of two missing outcomes per scheduler"></table>
+          <table id="joint-grid" aria-label="Assignments of unresolved jobs by scheduler"></table>
           <div class="joint-detail" aria-live="polite">
             <div id="joint-detail-a"></div><div id="joint-detail-b"></div>
             <strong id="joint-detail-result"></strong>
@@ -441,15 +459,18 @@
       </section>
       <div class="study">
         <details>
-          <summary>Why does one extra job matter?</summary>
+          <summary id="joint-question">Why does one extra job matter?</summary>
           <div class="inside">
-            <p>With one miss in 1,999 jobs the rate is about 99.949975%, which prints as 99.9%. With one miss in 2,000 jobs it is exactly 99.95%, which rounds to 100.0% when ties go to the even digit. Compare the two presets at one decimal place.</p>
-            <p>Each tile represents one way to resolve four missing outcomes. Two tiles can give identical counts if different jobs miss their deadlines. The counts describe logical possibilities. Each missing outcome can vary freely.</p>
+            <p id="joint-how80" hidden>Tripling every count leaves the logged rate and the all-job bounds unchanged. With 1,000 jobs, only 799 and 800 successes are attainable. With 3,000 jobs, 2,397, 2,398, 2,399 and 2,400 are attainable. The last two counts give different exact rates that both round to 80.0%.</p>
+            <p id="joint-how100">With one miss in 1,999 jobs the rate is about 99.949975%, which prints as 99.9%. With one miss in 2,000 jobs it is exactly 99.95%, which rounds to 100.0% when ties go to the even digit. Compare the two presets at one decimal place.</p>
+            <p>Each tile represents one way to resolve all missing outcomes. Two tiles can give identical counts if different jobs miss their deadlines. The counts describe logical possibilities. Each missing outcome can vary freely.</p>
             <p>Replay the current settings from the repository root. The Python checker derives admissible integer counts directly and the notebook enumerates all assignments.</p>
             <pre><code id="joint-command"></code></pre>
             <div class="sources">
               <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/Joint-Caption-Consistency.ipynb">Independent notebook ↗</a>
               <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/claim_verifier/joint.py">Python checker ↗</a>
+              <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/CSV-to-Caption.ipynb">CSV to caption ↗</a>
+              <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/matched-controls.json">Eight matched pairs ↗</a>
             </div>
           </div>
         </details>

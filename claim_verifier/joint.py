@@ -91,29 +91,44 @@ def check_caption(a: Group, b: Group, a_printed: str, b_printed: str) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Check whether A leads B while both print as 100%. "
-                    "Each group has two unresolved jobs and all others succeeded.",
+        description="Check the two synthetic examples in Demo 6 by exact counts and enumeration.",
         allow_abbrev=False,
     )
-    parser.add_argument("--n", type=int, default=1999, help="jobs per group (default 1999)")
+    parser.add_argument("--mode", choices=("100", "80"), default="100",
+                        help="printed percentage to examine (default 100)")
+    parser.add_argument("--n", type=int, help="jobs per group (default 1999, or 1000 in mode 80)")
     parser.add_argument("--digits", type=int, default=1, help="decimal places (default 1)")
     args = parser.parse_args()
     n, digits = args.n, args.digits
-    if n < 2 or not 0 <= digits <= 12:
-        parser.error("Expected --n >= 2 and --digits between 0 and 12")
-    printed = "100" + ("." + "0" * digits if digits else "")
-    group = (n, n - 2, 2)
+    if args.mode == "80":
+        n = 1000 if n is None else n
+        if n not in (1000, 3000) or digits != 1:
+            parser.error("The 80.0% example requires 1000 or 3000 jobs and one decimal place")
+        unit = n // 1000
+        group = (n, 799 * unit, unit)
+    else:
+        n = 1999 if n is None else n
+        if n < 2 or not 0 <= digits <= 12:
+            parser.error("Expected --n >= 2 and --digits between 0 and 12")
+        group = (n, n - 2, 2)
+    printed = args.mode + ("." + "0" * digits if digits else "")
     result = check_caption(group, group, printed, printed)
 
-    # The demo has only four unknown jobs. Count distinct assignments even
-    # when they yield identical success counts. These are not probabilities.
+    # Different assignments may produce the same pair of success counts.
+    _, known, unknown = group
     compatible = 0
-    for a1, a2, b1, b2 in product((0, 1), repeat=4):
-        x, y = n - 2 + a1 + a2, n - 2 + b1 + b2
-        if x > y and all(round(Fraction(100 * hits, n), digits) == 100 for hits in (x, y)):
+    pairs = set()
+    for bits in product((0, 1), repeat=2 * unknown):
+        x = known + sum(bits[:unknown])
+        y = known + sum(bits[unknown:])
+        if x > y and all(round(Fraction(100 * k, n), digits) == int(args.mode)
+                         for k in (x, y)):
+            pairs.add((x, y))
             compatible += 1
     print(json.dumps({"n": n, "printed": printed, **result,
-                      "compatible_assignments": compatible, "total_assignments": 16}, indent=2))
+                      "compatible_count_pairs": len(pairs),
+                      "compatible_assignments": compatible,
+                      "total_assignments": 2 ** (2 * unknown)}, indent=2))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,80 @@
+{
+  "scope": "Synthetic teaching controls. These are not held-out runs.",
+  "group_fields": ["total", "confirmed_on_time", "unknown"],
+  "claim": "A leads B on exact rates. Both percentages round to printed at one decimal place, ties to even.",
+  "model": "Unresolved outcomes vary freely. Each individual clause has label some. Expected refers to the full caption.",
+  "pairs": [
+    {
+      "id": "same-bounds-80",
+      "description": "Triple all counts. Both algorithms retain the exact interval 79.9% to 80.0%.",
+      "printed": "80.0",
+      "cases": [
+        {"a": [1000, 799, 1], "b": [1000, 799, 1], "expected": "none"},
+        {"a": [3000, 2397, 3], "b": [3000, 2397, 3], "expected": "some"}
+      ]
+    },
+    {
+      "id": "ceiling-100",
+      "description": "Add one confirmed success to each group. One miss now gives exactly 99.95%.",
+      "printed": "100.0",
+      "cases": [
+        {"a": [1999, 1997, 2], "b": [1999, 1997, 2], "expected": "none"},
+        {"a": [2000, 1998, 2], "b": [2000, 1998, 2], "expected": "some"}
+      ]
+    },
+    {
+      "id": "odd-ties-33",
+      "description": "Add a confirmed miss to each group. At 2000 jobs, both halfway values round away from 33.3%.",
+      "printed": "33.3",
+      "cases": [
+        {"a": [2000, 665, 3], "b": [2000, 665, 3], "expected": "none"},
+        {"a": [2001, 665, 3], "b": [2001, 665, 3], "expected": "some"}
+      ]
+    },
+    {
+      "id": "hidden-miss-90",
+      "description": "Hide one confirmed miss in A. Keep both denominators and both confirmed success counts fixed.",
+      "printed": "90.0",
+      "cases": [
+        {"a": [2500, 2248, 1], "b": [2500, 2248, 1], "expected": "none"},
+        {"a": [2500, 2248, 2], "b": [2500, 2248, 1], "expected": "some"}
+      ]
+    },
+    {
+      "id": "changed-outcome-10",
+      "description": "Change one observed success in B to a miss. Keep both denominators and unknown counts fixed.",
+      "printed": "10.0",
+      "cases": [
+        {"a": [2500, 251, 1], "b": [2500, 251, 2], "expected": "none"},
+        {"a": [2500, 251, 1], "b": [2500, 250, 2], "expected": "some"}
+      ]
+    },
+    {
+      "id": "scale-b-50",
+      "description": "Double only B. Both groups retain their exact bounds and their observed 50% rates.",
+      "printed": "50.0",
+      "cases": [
+        {"a": [10, 4, 2], "b": [1000, 499, 2], "expected": "none"},
+        {"a": [10, 4, 2], "b": [2000, 998, 4], "expected": "some"}
+      ]
+    },
+    {
+      "id": "swap-groups-67",
+      "description": "Exchange the unequal groups. Each still admits exactly one count for the printed rate.",
+      "printed": "66.7",
+      "cases": [
+        {"a": [300, 198, 3], "b": [1000, 665, 3], "expected": "none"},
+        {"a": [1000, 665, 3], "b": [300, 198, 3], "expected": "some"}
+      ]
+    },
+    {
+      "id": "logged-lead-75",
+      "description": "Add one unobserved job to A. The observed lead, 748/997 over 751/1002, is unchanged.",
+      "printed": "75.0",
+      "cases": [
+        {"a": [999, 748, 2], "b": [1003, 751, 1], "expected": "none"},
+        {"a": [1000, 748, 3], "b": [1003, 751, 1], "expected": "some"}
+      ]
+    }
+  ]
+}

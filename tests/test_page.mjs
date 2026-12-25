@@ -17,7 +17,7 @@ async function load(query) {
     return {
       hidden:true, children, dataset:{}, href:"", style:{setProperty(){}}, nextElementSibling:{},
       setAttribute(k,v){ this[k] = String(v); }, append(child){children.push(child);},
-      insertRow:add, insertCell:add, createTHead:add, createTBody:add, remove(){},
+      replaceChildren(){children.length = 0;}, insertRow:add, insertCell:add, createTHead:add, createTBody:add, remove(){},
       querySelector(){return children[0] ?? add();},
       click(){if (this.download) downloads.push(resolveObjectURL(this.href));}
     };
@@ -26,7 +26,7 @@ async function load(query) {
   const byId = id => {assert.ok(ids.has(id), "Unknown element " + id);return ids.get(id);};
   const exports = [...html.matchAll(/class="export" id="([^"]+)"/g)].map(m => byId(m[1]));
   const buttons = {};
-  for (const field of ["jobs", "digits", "clause", "setting"]) {
+  for (const field of ["jobs", "digits", "clause", "setting", "mode", "batch"]) {
     buttons[field] = [...html.matchAll(new RegExp('data-' + field + '="([^"]+)"(?: value="([^"]+)")?', "g"))]
       .map(m => Object.assign(element(), {dataset:{[field]:m[1]}, value:m[2]}));
   }
@@ -50,6 +50,7 @@ async function load(query) {
 
 for (const bad of ["example=runs&run_id=run-02&log=run-01", "example=sumo&outcomes=LLLWWW&cutoff=10",
   "example=eleven&successes=11&timeouts=20", "timeouts=10&deadline=110", "example=joint&digits=3",
+  "example=joint&mode=80&n=1999", "example=joint&mode=80&n=1000&digits=2", "example=joint&mode=80&mode=100",
   "example=roster&deadine=100", "example=joint&n=1999&n=2000"]) {
   const {byId, exports} = await load(bad);
   assert.equal(byId("link-error").hidden,false);
@@ -100,6 +101,43 @@ for (const bad of ["example=runs&run_id=run-02&log=run-01", "example=sumo&outcom
   assert.ok(byId("joint-results").hidden && byId("joint-export").disabled);
   buttons.jobs[0].onclick();
   assert.ok(!byId("joint-results").hidden && !byId("joint-export").disabled);
+}
+for (const n of [1000,3000]) {
+  const query = "example=joint&mode=80&n=" + n;
+  const {byId,buttons,download} = await load(query);
+  const grid = byId("joint-grid");
+  const select = (key, value) => buttons[key].find(b => b.dataset[key] === String(value)).onclick();
+  assert.equal(location.search, "?" + query);
+  assert.ok(byId("joint-near").hidden && byId("joint-precision").hidden && !byId("joint-batch").hidden);
+  assert.equal(byId("joint-bounds").textContent,"79.9–80.0%");
+  assert.equal(byId("joint-logged").textContent,n===1000?"799/999 → 80.0%":"2,397/2,997 → 80.0%");
+  assert.equal(byId("joint-total").textContent,n===1000?"0 / 4":"3 / 64");
+  assert.equal(grid.children[1].children.length,n===1000?2:8);
+  assert.equal(new URL((await download("joint-export")).replay).search,location.search);
+  select("batch",3000);
+  assert.match(byId("joint-pairs").textContent,/1 of 16 distinct count pairs.*3 of 64 assignments/);
+  assert.equal(grid.children.length,2);
+  assert.equal(grid.children[1].children.length,8);
+  assert.match(byId("joint-detail-result").textContent,/A leads.*fits/);
+  grid.children[1].children[0].children[1].children[0].onclick();
+  assert.match(byId("joint-detail-result").textContent,/Tie.*fails/);
+  select("clause","rate_b");
+  assert.equal(byId("joint-total").textContent,"32 / 64");
+  select("clause","ranking");
+  assert.equal(byId("joint-total").textContent,"22 / 64");
+  assert.deepEqual((await download("joint-export")).witness,[2400,2399]);
+  select("mode",100);
+  assert.equal(location.search,"?example=joint&n=1999&digits=1");
+  assert.ok(byId("joint-evidence").hidden && !byId("joint-near").hidden);
+  select("digits",2);
+  select("mode",80);
+  assert.equal(location.search,"?example=joint&mode=80&n=3000");
+  select("clause","joint");
+  select("batch",1000);
+  assert.equal(byId("joint-total").textContent,"0 / 4");
+  assert.equal((await download("joint-export")).witness,null);
+  select("mode",100);
+  assert.equal(location.search,"?example=joint&n=1999&digits=2");
 }
 for (const key of ["document","location","history"]) delete globalThis[key];
 console.log("Replay page checks passed for routing, repairs, matrix controls and JSON downloads.");
