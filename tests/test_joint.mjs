@@ -4,13 +4,15 @@ import {strict as assert} from "node:assert";
 import {execFileSync} from "node:child_process";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
-import {jointOptions, jointReport, jointScenario, percent, rateExamples} from "../docs/joint.js";
+import {advancedReport, jointOptions, jointReport, jointScenario, percent, rateExamples} from "../docs/joint.js";
 
 const params = s => new URLSearchParams(s);
 assert.deepEqual(jointOptions(params("example=joint")), {n:1999, digits:1});
 for (const invalid of ["n=1", "n=1000001", "n=2&n=2", "n=09", "n=2e3", "n=", "n=1999.0",
   "n=2%0A", "n=2000&digits=1&digits=1", "digits=-1", "digits=3", "digits=0.5",
-  "mode=", "mode=85", "mode=80&mode=80", "mode=80&digits=0", "mode=80&digits=2",
+  "mode=advanced&unknown=5", "mode=advanced&unknown=3&unknown=4", "mode=advanced&unknown=",
+  "mode=advanced&unknown=03", "mode=advanced&n=10000", "mode=advanced&digits=1",
+  "unknown=4", "mode=80&unknown=3", "mode=100&unknown=3", "mode=", "mode=85", "mode=80&mode=80", "mode=80&digits=0", "mode=80&digits=2",
   "mode=80&n=2000", "mode=80&n=3000&n=1000", "mode=080&n=1000", "mode=80&n=01000",
   "digits=", "digits=01", "digit=1", "run_id=01", "deadline=100"]) {
   assert.throws(() => jointOptions(params("example=joint&" + invalid)), RangeError, invalid);
@@ -77,7 +79,7 @@ assert.deepEqual(saved.slice(2).map(r => r.logged), [
 ]);
 assert.deepEqual(jointOptions(params("example=joint&mode=80")), {mode:"80",n:1000,digits:1});
 for (const item of saved) {
-  assert.equal(item.demoVersion, "rcv-demo-6");
+  assert.equal(item.demoVersion, "rcv-demo-7");
   assert.equal(item.inputSha256["docs/joint.js"],digest);
   const {n, mode, printed, verdicts, witness, total, counts, compatibleCountPairs} = item;
   if (mode === "80") {
@@ -90,4 +92,53 @@ for (const item of saved) {
     compatible_assignments:counts.joint,total_assignments:total});
 }
 assert.deepEqual([0,1,2].map(d => jointScenario(2000,d).counts.joint), [5,2,0]);
-console.log(reference.length + " joint settings checked against Python, six precision controls and four saved audits verified.");
+
+// Compare every cell's multiplicity and every decision with a direct
+// enumeration of bits. Do not derive the reference from the web generator.
+const advanced = JSON.parse(execFileSync(process.env.PYTHON || "python", ["-c", `
+import json
+from itertools import product
+from fractions import Fraction
+from collections import Counter
+
+pair = json.load(open("examples/advanced-80.json", encoding="utf-8"))["pairs"][0]
+cases = []
+for c in pair["cases"]:
+    (na, sa, ua), (nb, sb, ub) = c["a"], c["b"]
+    ways = Counter()
+    for bits in product((0,1), repeat=ua+ub):
+        x, y = sa+sum(bits[:ua]), sb+sum(bits[ua:])
+        ra, rb = Fraction(x,na), Fraction(y,nb)
+        flags = (ra>rb, round(100*ra, 1)==80, round(100*rb, 1)==80)
+        ways[(x,y,*flags,all(flags))] += 1
+    cases.append([c, [list(k)+[count] for k,count in sorted(ways.items())]])
+print(json.dumps(cases))
+`],{encoding:"utf8"}));
+assert.equal(advanced.length,2);
+assert.throws(()=>advancedReport(5),RangeError);
+for (const [{a,b,expected}, rows] of advanced) {
+  const u = a[2], rep = advancedReport(u);
+  const {countPairs,counts,verdicts,witness,groupInputs} = rep;
+  assert.equal(rep.demoVersion, "rcv-demo-7");
+  assert.equal(rep.inputSha256["docs/joint.js"],digest);
+  assert.deepEqual(groupInputs,{a,b});
+  assert.deepEqual(jointOptions(new URL(rep.replay).searchParams),{mode:"advanced",unknown:u});
+  assert.deepEqual(countPairs.map(x=>[x.a.successes,x.b.successes,x.ranking,x.rate_a,x.rate_b,x.joint,x.ways]),rows);
+  assert.deepEqual(rep.matchingA,u===3 ? [7995,7996,7997] : [7995,7996,7997,7998]);
+  assert.deepEqual(rep.matchingB,[2400,2401]);
+  assert.deepEqual(rep.bestPair,[7994+u,2400]);
+  assert.equal(rep.totalCountPairs,(u+1)*8);
+  assert.equal(countPairs.reduce((sum,x)=>sum+x.ways,0),rep.total);
+  for (const key of Object.keys(counts)) {
+    assert.equal(counts[key],countPairs.filter(x=>x[key]).reduce((sum,x)=>sum+x.ways,0));
+  }
+  assert.deepEqual(verdicts,{ranking:"some",rate_a:"some",rate_b:"some",joint:expected});
+  assert.deepEqual(witness,u===3?null:[7998,2400]);
+  assert.equal(rep.action,u===3?"revise":"recover");
+  assert.equal(counts.joint,u===3?0:7);
+  const cli = JSON.parse(execFileSync(process.env.PYTHON || "python",rep.command.split(" ").slice(1)));
+  assert.deepEqual(cli,{a,b,printed:"80.0",...verdicts,witness,
+    compatible_count_pairs:rep.compatibleCountPairs,compatible_assignments:counts.joint,total_assignments:rep.total});
+}
+console.log((reference.length+advanced.length) +
+  " joint settings agree with Python, including all 3,072 assignments in the unequal groups.");

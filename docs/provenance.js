@@ -1,7 +1,7 @@
 // Fixed demo inputs. CI checks these SHA-256 values against the repository.
 // The SUMO fixture is the embedded schedule and arrivals in cases.js.
 const checksums = {
-  "docs/joint.js": "ce78badb3f9ac58088acd28d5647e3acadf938316f84669f641b68bc20823865",
+  "docs/joint.js": "e53a6d667a8f44b2699e199e9a8d59ed40f62d8af0d505f8cc83d8485928c99c",
   "docs/cases.js": "a3b821951ecb32fb03cac73489133ab875b850d38ef6f31a0e0801725288c7b2",
   "examples/completed.csv": "87eba0ded533b0ec728a0d2da058ca2a5af404d7e7f37d58d997399f7aa80c13",
   "examples/copied.csv": "ba66e46648392becb0eadb77ce16a43c782ab89504fecb540647017c4806a658",

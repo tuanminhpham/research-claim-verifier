@@ -4,7 +4,7 @@ import unittest
 from fractions import Fraction
 from itertools import product
 
-from claim_verifier import audit, compare, on_time, verdict
+from claim_verifier import audit, audit_counts, compare, on_time, verdict
 
 
 class TestOnTime(unittest.TestCase):
@@ -184,6 +184,16 @@ class TestEvidence(unittest.TestCase):
         expected = audit(self.roster, events)
         self.assertEqual(audit(self.roster, events, register=reversed(self.roster)), expected)
         self.assertEqual(expected["B"], (0, 1))
+
+    def test_roster_cannot_be_its_own_register(self):
+        for check in (audit, audit_counts):
+            for rows in (self.roster, iter(self.roster)):
+                with self.subTest(check=check.__name__, rows=type(rows)):
+                    with self.assertRaisesRegex(ValueError, "independent register"):
+                        check(rows, [], register=rows)
+            independent = [("A", "1"), ("B", "1")]
+            self.assertEqual(check(self.roster, [], register=independent),
+                             check(self.roster, []))
 
     def test_register_same_size_wrong_key(self):
         for register in [[("A", "1"), ("B", "01")], [("A", "1"), ("C", "1")]]:

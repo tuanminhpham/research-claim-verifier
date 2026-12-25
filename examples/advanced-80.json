@@ -1,0 +1,17 @@
+{
+  "scope": "One synthetic teaching pair, scored separately from the eight original pairs and excluded from unseen runs.",
+  "group_fields": ["total", "confirmed_on_time", "unknown"],
+  "claim": "A leads B on exact rates. Both percentages round to printed at one decimal place, ties to even.",
+  "model": "Unresolved outcomes vary freely. Each individual clause has label some. Expected refers to the full caption.",
+  "pairs": [
+    {
+      "id": "multiple-counts-80",
+      "description": "Hide one more confirmed miss in A. A leads in both logs, and each group has several counts that print as 80.0%.",
+      "printed": "80.0",
+      "cases": [
+        {"a": [10000, 7994, 3], "b": [3001, 2394, 7], "expected": "none"},
+        {"a": [10000, 7994, 4], "b": [3001, 2394, 7], "expected": "some"}
+      ]
+    }
+  ]
+}

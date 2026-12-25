@@ -6,6 +6,8 @@
 
 [Try 1,000 jobs per scheduler](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=1000), then switch to [3,000](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=3000). The logged rates stay identical. The bounds stay at **79.9%–80.0%**. Each statement remains possible on its own. Why can all three hold together only in the larger batch?
 
+**Should you revise the caption or look for more evidence?** With 1,000 jobs, the two rates force a tie. With 3,000, recovering the right records could confirm the claim. For a harder test, [compare unequal groups](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=3). A leads in both logs, but one missing record changes what an author can verify.
+
 Use the [CSV walkthrough](CSV-to-Caption.ipynb) to trace a correction from job IDs to a revised caption. Explore [eight matched pairs](examples/matched-controls.json) to see when checking each statement separately misses a conflict. The prototype runs locally with no AI service.
 
 | Try it in the browser | What to change | Inspect the calculation |
@@ -15,7 +17,7 @@ Use the [CSV walkthrough](CSV-to-Caption.ipynb) to trace a correction from job I
 | [Nine unknowns](https://tuanminhpham.github.io/research-claim-verifier/?example=eleven&successes=5) | Resolve the same 11 jobs in different ways. | [SUMO notebook, section 4](ANET_Claim_Audit_SUMO.ipynb) |
 | [180 vs 200 IDs](https://tuanminhpham.github.io/research-claim-verifier/?example=roster) | Keep the log fixed. Change the submission list, timeout evidence or audit deadline. | [Four decisions in JSON](examples/roster-decisions.json) · [Edge notebook](Edge-Denominator-Audit.ipynb) |
 | [Swapped runs](https://tuanminhpham.github.io/research-claim-verifier/?example=runs) | Keep the job IDs and deadline fixed. Change the figure or its attached log. | [Four pairings](examples/runs/decisions.json) · [Python tests](tests/test_runs.py) |
-| [Joint Caption Consistency](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=1000) | Compare batches at 80.0% or explore precision near 100%. Inspect each assignment. | [Joint notebook](Joint-Caption-Consistency.ipynb) · [Four JSON reports](examples/joint-decisions.json) |
+| [Joint Caption Consistency](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=1000) | Compare equal bounds, [unequal groups](examples/advanced-80.json) and precision near 100%. Inspect the evidence behind each decision. | [Joint notebook](Joint-Caption-Consistency.ipynb) · [Four JSON reports](examples/joint-decisions.json) |
 
 The demo runs locally in the browser. Share the current URL to reproduce a setting or download the audit as JSON. [Run the checks](#reproduce-the-checks) offline with Python. No simulator, GPU or AI service is required.
 
@@ -39,17 +41,17 @@ python -m claim_verifier.caption examples/caption/submitted.csv examples/caption
 
 > B had a higher on-time rate than A. A met the deadline for 8 of 10 jobs (80.0%). B's rate rounds to 90.0%.
 
-The [JSON review](examples/caption/review.json) preserves B’s supported clause. It reports the original and revised text, verdicts, exact counts, matching count ranges, affected IDs, input SHA-256 digests and replay arguments. Inspect the paths and identifiers before sharing a report.
+The [JSON review](examples/caption/review.json) preserves B’s supported clause. Its `action` field describes what to do with the **original** caption. Use `revise` when it cannot hold, `recover` when more evidence could confirm it, and `retain` when every completion supports it. The `revised_caption` field gives a supported statement for the evidence available now. It reports the original and revised text, verdicts, exact counts, matching count ranges, affected IDs, input SHA-256 digests and replay arguments. Inspect the paths and identifiers before sharing a report.
 
 1. [Check the input files](examples/caption/). The caption command requires a separate register. Confirm its independence, the common time origin and the observation window yourself. For tagged data every row must match the expected run.
 2. [Count the outcomes](claim_verifier/__init__.py). `audit_counts()` passes the original total, confirmed successes and unknown count for each group to the joint check. Reducing these to fractional bounds would lose the sample sizes.
 3. [Review the caption](claim_verifier/caption.py). The template checks a strict A lead and two printed percentages for A and B. It retains guaranteed clauses and explains a conflict or gives a possible pair of counts. It does not parse arbitrary text.
 
-**Try removing evidence.** Omit `--timeouts examples/caption/timeouts.csv`. A could now have 8, 9 or 10 successes. The pair (10, 9) permits the original caption, but the winner is unresolved. Restore the timeout file and change only `--deadline` to `105`. The conflicting evidence stops the review with exit code 2 and no caption. The [notebook](CSV-to-Caption.ipynb) runs all three paths.
+**Try removing evidence.** Omit `--timeouts examples/caption/timeouts.csv`. A could now have 8, 9 or 10 successes. The pair (10, 9) permits the original caption, but the winner is unresolved. Restore the timeout file and change only `--deadline` to `105`. The conflicting evidence stops the review with exit code 2 and no caption. The [notebook](CSV-to-Caption.ipynb) reproduces all three outcomes, plus refusals for a reused register and linked outcomes.
 
 ## Joint Caption Consistency
 
-Select a single statement or **All three together**. Each tile assigns every unknown job an outcome. Select any tile to see the exact counts, printed rates and ranking. The demo ranks unrounded fractions and rounds each percentage once, with ties to even.
+Select a single statement or **All three together**. The equal groups show one assignment per tile. The unequal groups combine assignments with the same counts in each tile. Select any tile to see the exact counts, printed rates and ranking. The demo ranks unrounded fractions and rounds each percentage once, with ties to even.
 
 ### Same bounds at 80.0%
 
@@ -61,6 +63,19 @@ Both schedulers have the same evidence within each row. Tripling every count pre
 | [3,000](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=3000) | 2,397/2,997 | 3 | 2,399 or 2,400 | **3 of 64**. The only winning count pair is (2,400, 2,399). |
 
 Any one of B’s three unknown jobs could be its additional miss. These three assignments yield the same pair of counts. The counts carry no probability weights. Neither batch establishes a winner.
+
+### Unequal groups at 80.0%
+
+Compare the two exports in the [additional pair](examples/advanced-80.json) separately. A has 7,994 confirmed successes across 10,000 jobs. B has 2,394 across 3,001, with seven unresolved. The second export omits one A outcome recorded as a miss in the first. The observed share for A exceeds B’s in both logs. Both logged rates round to 80.0%.
+
+| Unresolved in A | A counts that print as 80.0% | Most favourable comparison for A | What should the author do? |
+| --- | --- | --- | --- |
+| [3 jobs](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=3) | 7,995–7,997 | 7,997/10,000 < 2,400/3,001 | **Revise.** No assignment works out of 1,024. |
+| [4 jobs](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=4) | 7,995–7,998 | 7,998/10,000 > 2,400/3,001 | **Recover the records.** Seven of 2,048 assignments work. |
+
+B can have 2,400 or 2,401 successes at 80.0%. Only **(7,998, 2,400)** supports the full caption. That requires all four unknown jobs in A and exactly six of seven in B to be on time. If the omitted miss is confirmed, the claim fails again. Never discard known evidence to make a claim possible.
+
+The grid uses the number of additional on-time jobs in A and B. Select the tile at row 4, column 6 in the four-job export. Its seven assignments differ only in which B job missed. Download the JSON to check the counts, the exact comparison and the next step.
 
 ### Near 100%
 
@@ -75,13 +90,15 @@ The two matching assignments differ in which of B’s jobs missed its deadline. 
 
 ### Reproduce the joint check
 
-Run these commands from the repository root. The [standalone notebook](Joint-Caption-Consistency.ipynb) enumerates every assignment in the four presets using exact fractions. The [Python checker](claim_verifier/joint.py) works directly with integer counts. The CLI also counts assignments for this small example.
+Run these commands from the repository root. The [standalone notebook](Joint-Caption-Consistency.ipynb) enumerates assignments for the four equal-group presets and both unequal-group exports using exact fractions. The [Python checker](claim_verifier/joint.py) works directly with integer counts. The CLI also counts assignments for this small example.
 
 ```bash
 python -m claim_verifier.joint --mode 80 --n 1000
 python -m claim_verifier.joint --mode 80 --n 3000
 python -m claim_verifier.joint --n 1999 --digits 1
 python -m claim_verifier.joint --n 2000 --digits 1
+python -m claim_verifier.joint --mode advanced --unknown 3
+python -m claim_verifier.joint --mode advanced --unknown 4
 ```
 
 For your own data, give each group as `(total, confirmed on time, unknown)`. Any remaining jobs are confirmed misses. Preserve trailing zeros by passing the printed percentages as strings without the percent sign.
@@ -98,18 +115,28 @@ result = check_caption(a, b, "100.0", "100.0")
 assert result["joint"] == "some" and result["witness"] == [2000, 1999]
 ```
 
-Each label means that **all**, **some** or **none** of the possible assignments satisfy the statement. The checker finds the attainable integer counts that round to each printed rate. It then compares the largest compatible rate for A with the smallest for B. If even that pair fails to put A ahead, the whole caption is impossible. Otherwise the returned `witness` gives one supporting pair of counts. The groups can differ in size. This calculation assumes all unknown outcomes can vary freely. Validate the source records first and check any constraints linking outcomes separately.
+Each label means that **all**, **some** or **none** of the possible assignments satisfy the statement. The checker finds the attainable integer counts that round to each printed rate. It then compares the largest compatible rate for A with the smallest for B. If even that pair fails to put A ahead, the whole caption is impossible. Otherwise the returned `witness` gives one supporting pair of counts. The groups can differ in size. This calculation assumes all unknown outcomes can vary freely. If a counter establishes that exactly four of the six unknown jobs in the 3,000-job example succeeded, the original three solutions disappear. They all require five successes. The [notebook](Joint-Caption-Consistency.ipynb) checks the 15 assignments that remain.
+
+The Python caption functions accept `outcome_model` from the study protocol. Only `"free"` (the default) is supported. Use `outcome_model="linked"` or `"unknown"` to withhold a verdict. The CSV caption command accepts `--outcome-model linked` and stops with status 2. The tool cannot infer a shared constraint from individual job records.
 
 ### Eight matched control pairs
 
-Run `python -m claim_verifier.controls` to score [16 synthetic cases](examples/matched-controls.json). The two cases in each pair share the same printed percentages. Each individual clause has the label `some`. One case admits a common solution and the other has none. The [reference calculation](claim_verifier/controls.py) enumerates exact count pairs independently of the joint checker.
+**What do the records add?**
 
-| Method | Impossible captions detected | Impossible captions missed | Possible captions rejected |
+Run `python -m claim_verifier.controls` for the [original eight pairs](examples/matched-controls.json). Run `python -m claim_verifier.controls --advanced` to compare four methods on those pairs and on the [additional pair](examples/advanced-80.json) separately. Each pair contains one impossible and one feasible caption. All three clauses are individually possible in every case.
+
+| Method | Conflicts detected on the original eight | Valid pairs supplied on the eight feasible cases | Conflict detected on the additional pair |
 | --- | ---: | ---: | ---: |
-| Check the ranking bounds, each printed rate and their displayed order separately | 0/8 | 8/8 | 0/8 |
-| Require the same counts to satisfy all three clauses | 8/8 | 0/8 | 0/8 |
+| Check the lead, each rate and the printed order separately | 0/8 | No pair supplied | No |
+| Use sample sizes and rounding only | 6/8 | 5/8 | No |
+| Compare exact rates only when both compatible counts are unique | 8/8 | No pair supplied | No |
+| Check all three claims together against the records | 8/8 | 8/8 | Yes |
 
-All eight returned count pairs satisfy their original evidence and all three clauses. The [CSV notebook](CSV-to-Caption.ipynb) also turns each case into temporary input files and checks the resulting review. We constructed these pairs to isolate this failure mode. They overlap with Demo 6 and stay separate from the [planned evaluation](EVALUATION.md). They provide no estimate of error prevalence or user performance.
+None of the methods rejected a feasible case. The sample-size check chooses the largest A and smallest B counts that fit the printed rates. That policy can produce counts the records rule out. For example, 8,005 successes in A would print as 80.0% but exceed the maximum in either new export.
+
+The unique-count rule begins with separate checks and leaves the claim possible if more than one count fits either group. It catches every original conflict because each impossible example has a single matching count per side. Both groups in the new pair admit multiple counts. Only the joint check distinguishes the two cases among these four methods.
+
+The [reference calculation](claim_verifier/controls.py) independently enumerates attainable pairs. The [CSV notebook](CSV-to-Caption.ipynb) recreates all 18 cases as temporary files and checks both the verdict and the action. These synthetic cases overlap with Demo 6 and stay outside the [planned evaluation](EVALUATION.md). They measure neither the frequency of errors in papers nor the effect on users.
 
 ### Why the denominator and precision matter
 
@@ -183,14 +210,19 @@ A researcher copies the 180 IDs in a [completion log](examples/completed.csv) in
 
 Choose **105 ms** to see a separate warning about the 100 ms timeout file, or **100 ms** to use that evidence. The CLI accepts other valid times when the evidence applies at that deadline.
 
-### Reproduce both input errors
+### Reproduce the input errors
 
-These two commands deliberately exit with status 2 and print no ranking. The first identifies 20 missing IDs. The second rejects the 100 ms evidence at 105 ms.
+All three commands exit with status 2 and print no ranking. The first exposes 20 missing IDs. The second rejects the 100 ms evidence at 105 ms. The third blocks the copied file from verifying itself.
 
 ```bash
 python -m claim_verifier examples/copied.csv examples/completed.csv --register examples/submitted.csv
 python -m claim_verifier examples/submitted.csv examples/completed.csv --timeouts examples/timeouts.csv --deadline 105
+python -m claim_verifier examples/copied.csv examples/completed.csv --register examples/copied.csv
 ```
+
+Both CSV commands reject a roster reused as its own register through a relative path, a symbolic link or a hard link. The Python audit functions also reject the same iterable in both roles. Independently collected lists may legitimately contain identical bytes. A separate copy of an incomplete list can still fool the check. Verify the origin of each source.
+
+In the fourth demo, choosing the original register as the roster defines the population directly. The JSON then shows `reference: null` because no second list was checked.
 
 Run the first command without `--register` to reproduce the misleading `SUPPORTED` result. The verifier explicitly assumes the supplied list is complete in that mode. A register check compares exact pairs of algorithm and ID, so even a substitution that preserves the row count fails. Researchers must still establish that the reference comes from an independent source.
 
@@ -363,13 +395,13 @@ python -m unittest discover -s tests -v
 python tests/replay_notebook.py
 ```
 
-The **81 Python tests** include 22 [audit checks](tests/test_verifier.py), 10 [CLI checks](tests/test_cli.py), 7 [run identity checks](tests/test_runs.py), 14 [SUMO checks](tests/test_sumo.py), 8 [joint caption checks](tests/test_joint.py), 5 [ID checks](tests/test_ids.py), 9 [CSV review checks](tests/test_caption.py) and 6 [matched control checks](tests/test_controls.py). The joint tests include 9,025 comparisons against a separate enumeration of attainable counts, as well as unequal groups and exact rounding boundaries. The full suite covers swapped logs, mixed run labels, exact rounding, malformed times, early and inclusive cutoffs, roster substitutions and conflicting deadlines. The replay script executes all four repository notebooks (23 code cells) and compares the outputs of every code cell with the stored results. Alternatively, open any notebook in Jupyter and choose **Run All**.
+The **91 Python tests** include [source identity checks](tests/test_cli.py), [CSV decisions](tests/test_caption.py), [matched controls](tests/test_controls.py), [run IDs](tests/test_runs.py), [ID types](tests/test_ids.py), [SUMO cutoffs](tests/test_sumo.py) and [audit invariants](tests/test_verifier.py). The [joint tests](tests/test_joint.py) include 9,025 comparisons with independent enumeration, exact rounding boundaries, unequal groups and a shared constraint. The replay script runs the 27 code cells in the four notebooks and checks every output against the stored result.
 
 For the exhaustive check, each algorithm receives three jobs. Each job can be on time, late, timed out or unknown. For all **4⁶ = 4,096** inputs a separate reference implementation tries every success/failure assignment for the unknown jobs. The edge notebook checks the ranking. The Python suite and browser demo also check the strict claim. This finite exercise tests the logic on small batches. It does not estimate the frequency of errors in published studies.
 
 With Node.js 22.7+ and Python on your path, run the [demo tests](tests/test_demo.mjs). They compare all 21 timeout settings with Python, repeat the 4,096-case check, and independently enumerate outcomes for all 729 SUMO control settings and all 12 ways to choose the number of successes among 11 jobs. The 729 settings allow each of six trips to be unknown, on time or missed. The 64 complete assignments allow only the last two choices. The tests also compare all **eight** source and deadline settings against the Python audit and the four CSVs, then reproduce the four published JSON summaries. They reject malformed replay links and run [all four figure/log pairings](tests/test_runs.mjs) against the Python CLI, checking the saved reports and SHA-256 digests.
 
-[Joint demo tests](tests/test_joint.mjs) compare every tile and verdict with exact Python results across 68 settings. These cover 22 sample sizes at three precisions near 100% and two fixed examples at 80.0%. [Replay tests](tests/test_params.mjs) cover all six example URLs. [Page tests](tests/test_page.mjs) exercise the controls, invalid inputs, recovery fields and JSON downloads using a small DOM substitute in Node.
+[Joint demo tests](tests/test_joint.mjs) compare every tile and verdict with exact Python results across 70 settings. These cover 22 sample sizes at three precisions near 100%, two equal-group examples at 80.0% and all 3,072 assignments in the two unequal-group exports. [Replay tests](tests/test_params.mjs) cover all six example URLs. [Page tests](tests/test_page.mjs) exercise the controls, invalid inputs, recovery fields and JSON downloads using a small DOM substitute in Node.
 
 ```bash
 node tests/test_demo.mjs
@@ -383,7 +415,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## Scope and provenance
 
-All six browser examples use teaching data. The joint example generates its groups from the selected settings. Each download includes a replay URL, a demo revision (`rcv-demo-6` for the joint example and `rcv-demo-5` for the first five), a run identifier and SHA-256 checksums of the relevant example files. The SUMO digest covers the embedded fixture in `docs/cases.js`. The joint digest covers the generator in `docs/joint.js`. The SUMO report links to the upstream files at a fixed commit. For examples without a run column, the run identifier labels the fixture. Only the swapped-run example checks per-row run tags. The live site can change, so keep the JSON and the repository revision with your results.
+All six browser examples use teaching data. The joint example generates its groups from the selected settings. Each download includes a replay URL, a demo revision (`rcv-demo-7` for examples 4 and 6 and `rcv-demo-5` for the other four), a run identifier and SHA-256 checksums of the relevant example files. The SUMO digest covers the embedded fixture in `docs/cases.js`. The joint digest covers the generator in `docs/joint.js`. The SUMO report links to the upstream files at a fixed commit. For examples without a run column, the run identifier labels the fixture. Only the swapped-run example checks per-row run tags. The live site can change, so keep the JSON and the repository revision with your results.
 
 Run the [edge](Edge-Denominator-Audit.ipynb), [SUMO](ANET_Claim_Audit_SUMO.ipynb), [joint caption](Joint-Caption-Consistency.ipynb) and [CSV review](CSV-to-Caption.ipynb) notebooks from the same checkout. Record the revision with `git rev-parse HEAD`. See the [evaluation protocol](EVALUATION.md) for how to separate worked examples from unseen cases and record false alarms, missed conflicts and partial corrections.
 

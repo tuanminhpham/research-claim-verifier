@@ -7,8 +7,8 @@
   <meta name="description" content="Test a claim with incomplete records. Explore SUMO trips, edge jobs, missing records, swapped runs and joint caption consistency.">
   <title>Research Claim Verifier · ANET Lab</title>
   <link rel="icon" type="image/svg+xml" href="./mark.svg">
-  <link rel="stylesheet" href="./style.css?v=6">
-  <script type="module" src="./app.js?v=6"></script>
+  <link rel="stylesheet" href="./style.css?v=7">
+  <script type="module" src="./app.js?v=7"></script>
 </head>
 <body>
 <header>
@@ -27,7 +27,7 @@
     <a href="?example=eleven&amp;successes=5" data-view="eleven"><span>03</span> Nine unknowns</a>
     <a href="?example=roster" data-view="roster"><span>04</span> 180 vs 200 IDs</a>
     <a href="?example=runs" data-view="runs"><span>05</span> Swapped runs</a>
-    <a href="?example=joint&amp;n=1999&amp;digits=1" data-view="joint"><span>06</span> Joint caption</a>
+    <a href="?example=joint&amp;mode=80&amp;n=1000" data-view="joint"><span>06</span> Joint caption</a>
   </nav>
   <noscript>Open the notebook above for the complete results or enable JavaScript to explore the cases.</noscript>
   <section class="panel" id="link-error" role="alert" hidden>
@@ -290,8 +290,8 @@
       <details>
         <summary>How can two files agree and still miss 20 jobs?</summary>
         <div class="inside">
-          <p>Copying IDs from the completion log gives 80 jobs for A and 100 for B. Every row matches, but the same 20 jobs disappear from both files. Without a register or timeout records, trusting the copied list would incorrectly support A based on 80/80 versus 90/100.</p>
-          <p>This synthetic example uses the original list of 200 submissions as the reference. Each tile represents one job in ID order. The audit compares the pairs of scheduler and job ID. In your own study, check how the reference was produced. Matching IDs alone cannot establish its independence.</p>
+          <p>Copying IDs from the completion log gives 80 jobs for A and 100 for B. Every row matches, but the same 20 jobs disappear from both files. A roster cannot verify itself. Both Python commands now reject a file reused as its own register, even through a link. Without a register or timeout records, trusting the copied list would incorrectly support A based on 80/80 versus 90/100.</p>
+          <p>For the copied list, each scheduler and job ID is checked against the original register. When you select the 200 registered IDs, that register defines the population directly. No second list is used. In your own study, check how the reference was produced. Matching IDs alone cannot establish its independence.</p>
           <div class="sources">
             <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/completed.csv">Completion log ↗</a>
             <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/copied.csv">Copied IDs ↗</a>
@@ -396,6 +396,7 @@
         <legend>Example</legend>
         <div class="presets">
           <button data-mode="100">Near 100%</button><button data-mode="80">Same bounds · 80.0%</button>
+          <button data-mode="advanced">Unequal groups · 80.0%</button>
         </div>
       </fieldset>
       <fieldset id="joint-near">
@@ -418,6 +419,16 @@
           <button data-batch="1000">1,000</button><button data-batch="3000">3,000</button>
         </div>
       </fieldset>
+      <fieldset id="joint-advanced" hidden>
+        <legend>Unresolved jobs in A</legend>
+        <div class="presets">
+          <button data-unknown="3">3 unknown</button><button data-unknown="4">4 unknown</button>
+        </div>
+      </fieldset>
+      <div id="joint-unequal" hidden>
+        <div><b>A · 10,000 jobs</b><span id="joint-data-a"></span></div>
+        <div><b>B · 3,001 jobs</b><span id="joint-data-b"></span></div>
+      </div>
       <dl id="joint-evidence" aria-live="polite" hidden>
         <div><dt>Per scheduler</dt><dd id="joint-observed"></dd></div>
         <div><dt>Logged jobs only</dt><dd id="joint-logged"></dd></div>
@@ -441,20 +452,31 @@
             <p id="joint-reason"></p>
             <p id="joint-pairs"></p>
           </div>
+          <div class="joint-action">
+            <h3 id="joint-action"></h3>
+            <p id="joint-next"></p>
+          </div>
         </section>
         <section class="panel original joint-map" aria-labelledby="joint-map-title">
           <div class="kicker" id="joint-kicker"></div>
           <div class="result-line"><h2 id="joint-map-title"></h2><strong id="joint-total"></strong></div>
-          <p class="joint-key">Rows show A, columns show B. <b>+</b> means on time and <b>−</b> means a miss. A check mark means the selected condition holds.</p>
+          <div id="joint-proof" hidden>
+            <strong>Counts that round to 80.0%</strong>
+            <div id="joint-range-a"></div><div id="joint-range-b"></div>
+            <b id="joint-extreme"></b>
+          </div>
+          <p class="joint-key" id="joint-weight-key" hidden>Each tile groups outcomes by how many missing jobs finished on time. Rows give A’s count and columns give B’s. Select a tile to see how many assignments it represents. A check mark means the selected condition holds.</p>
+          <p class="joint-key" id="joint-mask-key">Rows show A, columns show B. <b>+</b> means on time and <b>−</b> means a miss. A check mark means the selected condition holds.</p>
           <table id="joint-grid" aria-label="Assignments of unresolved jobs by scheduler"></table>
           <div class="joint-detail" aria-live="polite">
             <div id="joint-detail-a"></div><div id="joint-detail-b"></div>
             <strong id="joint-detail-result"></strong>
+            <div id="joint-weight" hidden></div>
           </div>
         </section>
       </div>
       <section class="caption-row">
-        <div><h3>A defensible caption</h3><p id="joint-revision"></p></div>
+        <div><h3>What you can publish now</h3><p id="joint-revision"></p></div>
         <button class="export" id="joint-export"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 2v11m-5-5 5 5l5-5M3 13v4h14v-4"/></svg>Download audit <small>JSON</small></button>
       </section>
       <div class="study">
@@ -463,14 +485,17 @@
           <div class="inside">
             <p id="joint-how80" hidden>Tripling every count leaves the logged rate and the all-job bounds unchanged. With 1,000 jobs, only 799 and 800 successes are attainable. With 3,000 jobs, 2,397, 2,398, 2,399 and 2,400 are attainable. The last two counts give different exact rates that both round to 80.0%.</p>
             <p id="joint-how100">With one miss in 1,999 jobs the rate is about 99.949975%, which prints as 99.9%. With one miss in 2,000 jobs it is exactly 99.95%, which rounds to 100.0% when ties go to the even digit. Compare the two presets at one decimal place.</p>
-            <p>Each tile represents one way to resolve all missing outcomes. Two tiles can give identical counts if different jobs miss their deadlines. The counts describe logical possibilities. Each missing outcome can vary freely.</p>
-            <p>Replay the current settings from the repository root. The Python checker derives admissible integer counts directly and the notebook enumerates all assignments.</p>
+            <p id="joint-how-advanced" hidden>In the first case, we know one job in A missed its deadline. In the second we hide its outcome. The totals and confirmed successes stay fixed. A leads in both logs. For all jobs, compare the largest A fraction that prints as 80.0% with the smallest B fraction that does. The additional unknown gives A one more attainable success. Only that extra success makes the lead possible at the printed rates. If you recover the omitted miss, the caption fails again. Always keep verified evidence when combining files.</p>
+            <p id="joint-how-masks">Each tile represents one way to resolve all missing outcomes. Two tiles can give identical counts if different jobs miss their deadlines.</p>
+            <p>These counts express possibilities without assigning probabilities. If a shared rule restricts which jobs can succeed together, resolve it before using this check.</p>
+            <p>Replay the current settings from the repository root. The Python checker derives admissible integer counts directly. The notebook enumerates assignments for the six presets.</p>
             <pre><code id="joint-command"></code></pre>
             <div class="sources">
               <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/Joint-Caption-Consistency.ipynb">Independent notebook ↗</a>
               <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/claim_verifier/joint.py">Python checker ↗</a>
               <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/CSV-to-Caption.ipynb">CSV to caption ↗</a>
               <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/matched-controls.json">Eight matched pairs ↗</a>
+              <a href="https://github.com/tuanminhpham/research-claim-verifier/blob/main/examples/advanced-80.json">Unequal groups ↗</a>
             </div>
           </div>
         </details>

@@ -1,8 +1,8 @@
-import {replayView, validateKeys} from "./params.js?v=6";
-import {initJoint} from "./joint-ui.js?v=6";
+import {replayView, validateKeys} from "./params.js?v=7";
+import {initJoint} from "./joint-ui.js?v=7";
 import {runIds, runOptions, runReport} from "./runs.js?v=5";
-import {provenance} from "./provenance.js?v=6";
-import {rosterQuery, rosterReplay} from "./roster.js?v=5";
+import {provenance} from "./provenance.js?v=7";
+import {rosterQuery, rosterReplay} from "./roster.js?v=7";
 import {scenario, selfCheck} from "./verifier.js";
 import {sumoScenario, recoveryScenario, original, source, presets as tripPresets, missingIds, cutoff} from "./cases.js?v=5";
 

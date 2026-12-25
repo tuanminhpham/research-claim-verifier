@@ -111,11 +111,14 @@ def audit_counts(roster: Iterable[Job], events: Iterable[Completion],
     Text IDs are opaque. For example, "001" and "1" remain distinct.
 
     Each (algorithm, request_id) must occur once in the roster. If supplied,
-    register must contain the same keys. The caller establishes its independence.
+    register must be a separate iterable of the same keys. The caller
+    establishes its independence.
     Each confirmed miss is (algorithm, request_id, deadline_ms), with no
     completion record. Its deadline must equal the requested deadline exactly.
     A job with no outcome evidence remains unresolved.
     """
+    if register is not None and register is roster:
+        raise ValueError("Use an independent register distinct from the roster iterable")
     limit = _milliseconds(deadline)
     schema = _JobKeys()
     remaining = schema.unique(roster, "submission roster")

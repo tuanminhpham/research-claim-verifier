@@ -119,7 +119,9 @@ cases = []
 for source, count, ms in product(["copied", "register"], [0, 20], [100, 105]):
     rows = copied if source == "copied" else register
     try:
-        b = audit(rows, events, misses[:count], deadline=ms, register=register)
+        # The trusted list either checks a copied roster or directly defines the population.
+        b = audit(rows, events, misses[:count], deadline=ms,
+                  register=register if source == "copied" else None)
     except ValueError as e:
         assert str(e).startswith("Register mismatch" if source == "copied" else "Timeout deadline mismatch")
         expected = None
@@ -138,6 +140,8 @@ for (const [options, expected] of fixture.cases) {
   const copied = source === "copied", mismatch = timeouts > 0 && deadline !== 100;
   assert.deepEqual(jobs.map(j => j.id), fixture.ids);
   assert.equal(report.submitted, copied ? 180 : 200);
+  assert.equal(report.roster, copied ? "examples/copied.csv" : "examples/submitted.csv");
+  assert.equal(report.reference, copied ? "examples/submitted.csv" : null);
   assert.deepEqual(report.missing, copied ? fixture.ids.filter(id => !(id in fixture.log)) : []);
   assert.deepEqual(report.wrongDeadline, mismatch ? Object.keys(fixture.timeouts) : []);
   assert.deepEqual(report.issues, [

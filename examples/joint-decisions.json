@@ -1,9 +1,9 @@
 [
   {
-    "demoVersion": "rcv-demo-6",
+    "demoVersion": "rcv-demo-7",
     "runId": "joint-1999-1",
     "inputSha256": {
-      "docs/joint.js": "ce78badb3f9ac58088acd28d5647e3acadf938316f84669f641b68bc20823865"
+      "docs/joint.js": "e53a6d667a8f44b2699e199e9a8d59ed40f62d8af0d505f8cc83d8485928c99c"
     },
     "experiment": "Synthetic equal groups. Each unresolved job can vary freely.",
     "rule": "Strict lead on unrounded rates across all jobs. Round once, ties to even.",
@@ -12,6 +12,8 @@
     "claim": "A had a higher on-time rate than B. Both rates rounded to 100.0%.",
     "explanation": "One miss gives 1998/1999, which rounds to 99.9%. Both groups would need perfect records to show 100.0%, forcing a tie.",
     "revision": "Each group has 1997 confirmed on-time jobs out of 1999, with two outcomes unresolved. The evidence does not establish a winner.",
+    "action": "revise",
+    "nextStep": "Even complete recovery of the missing records cannot confirm all three claims. Use the supported wording below.",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=1999&digits=1",
     "command": "python -m claim_verifier.joint --n 1999 --digits 1",
     "mode": "100",
@@ -299,10 +301,10 @@
     "witness": null
   },
   {
-    "demoVersion": "rcv-demo-6",
+    "demoVersion": "rcv-demo-7",
     "runId": "joint-2000-1",
     "inputSha256": {
-      "docs/joint.js": "ce78badb3f9ac58088acd28d5647e3acadf938316f84669f641b68bc20823865"
+      "docs/joint.js": "e53a6d667a8f44b2699e199e9a8d59ed40f62d8af0d505f8cc83d8485928c99c"
     },
     "experiment": "Synthetic equal groups. Each unresolved job can vary freely.",
     "rule": "Strict lead on unrounded rates across all jobs. Round once, ties to even.",
@@ -311,6 +313,8 @@
     "claim": "A had a higher on-time rate than B. Both rates rounded to 100.0%.",
     "explanation": "A can have 2000 on-time jobs and B can have 1999. Both rates round to 100.0%. The records also allow a tie or a B win.",
     "revision": "Each group has 1998 confirmed on-time jobs out of 2000, with two outcomes unresolved. The evidence does not establish a winner.",
+    "action": "recover",
+    "nextStep": "Recover the missing jobs to verify the exact ranking and both rates before keeping the caption.",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&n=2000&digits=1",
     "command": "python -m claim_verifier.joint --n 2000 --digits 1",
     "mode": "100",
@@ -601,10 +605,10 @@
     ]
   },
   {
-    "demoVersion": "rcv-demo-6",
+    "demoVersion": "rcv-demo-7",
     "runId": "joint-80-1000",
     "inputSha256": {
-      "docs/joint.js": "ce78badb3f9ac58088acd28d5647e3acadf938316f84669f641b68bc20823865"
+      "docs/joint.js": "e53a6d667a8f44b2699e199e9a8d59ed40f62d8af0d505f8cc83d8485928c99c"
     },
     "experiment": "Synthetic equal groups. Each unresolved job can vary freely.",
     "rule": "Strict lead on unrounded rates across all jobs. Round once, ties to even.",
@@ -622,6 +626,8 @@
     ],
     "explanation": "Only 800 on-time jobs out of 1,000 round to 80.0%. Both schedulers would need exactly 800, forcing a tie. Each clause is possible on its own.",
     "revision": "Each scheduler’s on-time rate is between 79.9% and 80.0% across all 1000 jobs. Either scheduler could lead, or they could tie.",
+    "action": "revise",
+    "nextStep": "Even complete recovery of the missing records cannot confirm all three claims. Use the supported wording below.",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=1000",
     "command": "python -m claim_verifier.joint --mode 80 --n 1000",
     "mode": "80",
@@ -717,10 +723,10 @@
     "witness": null
   },
   {
-    "demoVersion": "rcv-demo-6",
+    "demoVersion": "rcv-demo-7",
     "runId": "joint-80-3000",
     "inputSha256": {
-      "docs/joint.js": "ce78badb3f9ac58088acd28d5647e3acadf938316f84669f641b68bc20823865"
+      "docs/joint.js": "e53a6d667a8f44b2699e199e9a8d59ed40f62d8af0d505f8cc83d8485928c99c"
     },
     "experiment": "Synthetic equal groups. Each unresolved job can vary freely.",
     "rule": "Strict lead on unrounded rates across all jobs. Round once, ties to even.",
@@ -738,6 +744,8 @@
     ],
     "explanation": "Both 2,399 and 2,400 on-time jobs round to 80.0%. A can lead only with 2,400 against 2,399. Any one of B’s three unresolved jobs can be the miss, so three assignments give that same pair.",
     "revision": "Each scheduler’s on-time rate is between 79.9% and 80.0% across all 3000 jobs. Either scheduler could lead, or they could tie.",
+    "action": "recover",
+    "nextStep": "Check whether all three missing A jobs and exactly two of B’s three met the deadline. Only then can the original caption stand.",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=3000",
     "command": "python -m claim_verifier.joint --mode 80 --n 3000",
     "mode": "80",

@@ -7,8 +7,8 @@ import {provenance} from "../docs/provenance.js";
 import {runIds, runOptions, runReport} from "../docs/runs.js";
 
 const read = path => readFileSync(path, "utf8");
-function checkInputs(report, paths) {
-  assert.equal(report.demoVersion, "rcv-demo-5");
+function checkInputs(report, paths, version = "rcv-demo-5") {
+  assert.equal(report.demoVersion, version);
   assert.deepEqual(Object.keys(report.inputSha256).sort(), [...paths].sort());
   for (const path of paths) {
     assert.equal(report.inputSha256[path], createHash("sha256").update(readFileSync(path)).digest("hex"), path);
@@ -18,9 +18,10 @@ function checkInputs(report, paths) {
 checkInputs(provenance("probability_by_type-flow-0", ["docs/cases.js"]), ["docs/cases.js"]);
 for (const report of JSON.parse(read("examples/roster-decisions.json"))) {
   assert.equal(report.runId, "edge-200");
-  const paths = new Set(["examples/submitted.csv", report.roster, report.completions]);
-  if (report.timeoutFile) paths.add(report.timeoutFile);
-  checkInputs(report, [...paths]);
+  const paths = [report.roster, report.completions];
+  if (report.reference) paths.push(report.reference);
+  if (report.timeoutFile) paths.push(report.timeoutFile);
+  checkInputs(report, paths, "rcv-demo-7");
 }
 
 assert.deepEqual(runIds, ["run-01", "run-02"]);

@@ -1,6 +1,7 @@
 """Exercise the documented commands against the published CSV example."""
 
 import csv
+import os
 import subprocess
 import sys
 import tempfile
@@ -11,9 +12,10 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class TestCLI(unittest.TestCase):
-    def run_cli(self, *extra, submitted="examples/submitted.csv", completed="examples/completed.csv"):
+    def run_cli(self, *extra, submitted="examples/submitted.csv", completed="examples/completed.csv",
+                module="claim_verifier"):
         return subprocess.run(
-            [sys.executable, "-m", "claim_verifier", submitted, completed, *extra],
+            [sys.executable, "-m", module, submitted, completed, *extra],
             cwd=ROOT, text=True, capture_output=True,
         )
 
@@ -74,8 +76,43 @@ class TestCLI(unittest.TestCase):
             checked = self.run_cli("--register", "examples/submitted.csv", submitted=path)
             self.assert_withheld(checked, "20 missing from roster")
 
+    def assert_reused_register_blocked(self, roster, register):
+        for module, extra in (
+            ("claim_verifier", []),
+            ("claim_verifier.caption", ["--deadline", "100", "--rates", "100.0", "90.0"]),
+        ):
+            with self.subTest(module=module):
+                result = self.run_cli("--register", register, *extra, submitted=roster, module=module)
+                self.assert_withheld(result, "independent register")
+
+    def test_incomplete_roster_reused_as_register(self):
+        for path in ("examples/copied.csv", ROOT / "examples/copied.csv"):
+            self.assert_reused_register_blocked("examples/copied.csv", path)
+
+    def test_register_file_aliases(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            roster = Path(tmp) / "jobs.csv"
+            roster.write_bytes((ROOT / "examples/copied.csv").read_bytes())
+            for link in (os.link, os.symlink):
+                with self.subTest(link=link.__name__):
+                    alias = Path(tmp) / (link.__name__ + ".csv")
+                    try:
+                        link(roster, alias)
+                    except (OSError, NotImplementedError) as error:
+                        self.skipTest(str(error))
+                    self.assert_reused_register_blocked(roster, alias)
+
     def test_matching_register_does_not_resolve_unknowns(self):
-        command = self.run_cli("--register", "examples/submitted.csv")
+        # Generate an independent list from the planned groups and ID range.
+        with tempfile.TemporaryDirectory() as tmp:
+            register = Path(tmp) / "plan.csv"
+            rows = "".join(f"{a},{i}\n" for a in "AB" for i in range(1, 101))
+            register.write_bytes(("algorithm,request_id\n" + rows).encode())
+            self.assertEqual(register.read_bytes(), (ROOT / "examples/submitted.csv").read_bytes())
+            command = self.run_cli("--register", register)
+            caption = self.run_cli("--register", register, "--deadline", "100",
+                                   "--rates", "100.0", "90.0", module="claim_verifier.caption")
+            self.assertEqual(caption.returncode, 0, caption.stderr)
         self.assertEqual(command.returncode, 0, command.stderr)
         self.assertIn("all 200 IDs match", command.stdout)
         self.assertIn("unresolved: 20", command.stdout)

@@ -60,6 +60,7 @@ class TestCaption(unittest.TestCase):
         self.assertEqual(r["replay_argv"], ["python", "-m", "claim_verifier.caption", *ARGS])
         self.assertEqual(r["verdict"], dict(ranking="none", rate_a="none",
                                             rate_b="all", joint="none", witness=None))
+        self.assertEqual(r["action"], "revise")
         self.assertIn("B had a higher", r["revised_caption"])
         self.assertIn("8 of 10 jobs (80.0%)", r["revised_caption"])
         self.assertIn("B's rate rounds to 90.0%.", r["revised_caption"])
@@ -73,6 +74,7 @@ class TestCaption(unittest.TestCase):
         r = example(timeouts=None)
         self.assertEqual(r["groups"]["A"]["unresolved_ids"], ["009", "010"])
         self.assertEqual(r["verdict"]["joint"], "some")
+        self.assertEqual(r["action"], "recover")
         self.assertEqual(r["verdict"]["witness"], [10, 9])
         self.assertIn("do not establish a winner", r["revised_caption"])
         self.assertNotIn("100.0%", r["revised_caption"])
@@ -111,6 +113,7 @@ class TestCaption(unittest.TestCase):
                 r = review_csv(**files, deadline=100, rates=["80.0", "80.0"])
                 self.assertEqual(r["verdict"], dict(ranking="some", rate_a="some",
                                                     rate_b="some", joint=expected, witness=witness))
+                self.assertEqual(r["action"], "revise" if n == 1000 else "recover")
                 self.assertEqual(r["groups"]["A"]["total"], n)
                 self.assertEqual(r["groups"]["A"]["unknown"], u)
                 self.assertIn("do not establish a winner", r["revised_caption"])
@@ -133,6 +136,7 @@ class TestCaption(unittest.TestCase):
             log.write_text(log.read_text().replace("B,0008,100", "B,0008,101"))
             r = review_csv(**files, deadline=100, rates=["90.0", "80.0"])
             self.assertEqual(r["verdict"]["joint"], "all")
+            self.assertEqual(r["action"], "retain")
             self.assertEqual(r["original_caption"], r["revised_caption"])
             self.assertIn("Untagged", r["assumptions"][-1])
 
@@ -147,6 +151,17 @@ class TestCaption(unittest.TestCase):
                     r = review_csv(**files, deadline=100, rates=["90.0", "90.0"])
                     self.assertIn(leader + " led or tied", r["revised_caption"])
                     log.write_text(log.read_text().replace(f"{side},0009,110\n", ""))
+
+    def test_withhold_when_protocol_does_not_allow_free_outcomes(self):
+        for model in ("linked", "unknown", ""):
+            with self.subTest(model=model):
+                proc = cli(*ARGS, "--outcome-model", model)
+                self.assertEqual(proc.returncode, 2)
+                self.assertEqual(proc.stdout, "")
+                self.assertIn("vary freely", proc.stderr)
+        repeated = cli(*ARGS, "--outcome-model", "linked", "--outcome-model", "free")
+        self.assertEqual((repeated.returncode, repeated.stdout), (2, ""))
+        self.assertEqual(json.loads(cli(*ARGS, "--outcome-model", "free").stdout)["action"], "revise")
 
     def test_demo_80_cli_counts_and_range(self):
         for n, total, accepted, pairs in [(1000, 4, 0, 0), (3000, 64, 3, 1)]:

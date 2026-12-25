@@ -50,17 +50,22 @@ def _coverage(group: Group, matching: Optional[Interval]) -> str:
     return "all" if matching == (hits, hits + unknown) else "some"
 
 
-def check_caption(a: Group, b: Group, a_printed: str, b_printed: str) -> dict:
+def check_caption(a: Group, b: Group, a_printed: str, b_printed: str, *,
+                  outcome_model: str = "free") -> dict:
     """Check A > B on exact rates and both percentages rounded ties-to-even.
 
     Supply (total, confirmed successes, unknown) for each group. The unknown
-    outcomes must be free to vary independently. Use strings without a percent
-    sign to preserve the precision, e.g. "80" and "80.0" are different claims.
+    outcomes must be free to vary independently. Pass the protocol's outcome_model
+    when available. Any value other than "free" withholds the result.
+    Use strings without a percent sign to preserve the precision. For example,
+    "80" and "80.0" are different claims.
 
     Each label describes how many assignments satisfy the indicated claim:
     "all", "some" (at least one but not all), or "none". A joint witness is
     one pair of success counts [A, B] satisfying all three clauses together.
     """
+    if outcome_model != "free":
+        raise ValueError("Unresolved outcomes must vary freely. Resolve shared constraints before checking the caption.")
     _validate(a)
     _validate(b)
     na, sa, ua = a
@@ -91,44 +96,60 @@ def check_caption(a: Group, b: Group, a_printed: str, b_printed: str) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Check the two synthetic examples in Demo 6 by exact counts and enumeration.",
+        description="Replay a Demo 6 caption by exact counts and independent enumeration.",
         allow_abbrev=False,
     )
-    parser.add_argument("--mode", choices=("100", "80"), default="100",
-                        help="printed percentage to examine (default 100)")
-    parser.add_argument("--n", type=int, help="jobs per group (default 1999, or 1000 in mode 80)")
-    parser.add_argument("--digits", type=int, default=1, help="decimal places (default 1)")
+    parser.add_argument("--mode", choices=("100", "80", "advanced"), default="100",
+                        help="near 100, equal bounds at 80, or unequal groups at 80")
+    parser.add_argument("--n", type=int, help="jobs per scheduler for equal groups")
+    parser.add_argument("--digits", type=int, help="decimal places for equal groups (default 1)")
+    parser.add_argument("--unknown", type=int, choices=(3, 4),
+                        help="unresolved jobs in A for the advanced pair (default 3)")
     args = parser.parse_args()
-    n, digits = args.n, args.digits
-    if args.mode == "80":
-        n = 1000 if n is None else n
-        if n not in (1000, 3000) or digits != 1:
-            parser.error("The 80.0% example requires 1000 or 3000 jobs and one decimal place")
-        unit = n // 1000
-        group = (n, 799 * unit, unit)
+    n, digits = args.n, args.digits if args.digits is not None else 1
+    if args.mode == "advanced":
+        if n is not None or args.digits is not None:
+            parser.error("The unequal groups have fixed totals and precision. Use --unknown 3 or 4.")
+        unknown = args.unknown if args.unknown is not None else 3
+        a, b = (10000, 7994, unknown), (3001, 2394, 7)
+        printed = "80.0"
+        inputs = {"a": a, "b": b}
     else:
-        n = 1999 if n is None else n
-        if n < 2 or not 0 <= digits <= 12:
-            parser.error("Expected --n >= 2 and --digits between 0 and 12")
-        group = (n, n - 2, 2)
-    printed = args.mode + ("." + "0" * digits if digits else "")
-    result = check_caption(group, group, printed, printed)
+        if args.unknown is not None:
+            parser.error("--unknown applies only to --mode advanced")
+        if args.mode == "80":
+            n = 1000 if n is None else n
+            if n not in (1000, 3000) or digits != 1:
+                parser.error("The 80.0% example requires 1000 or 3000 jobs and one decimal place")
+            unit = n // 1000
+            a = b = (n, 799 * unit, unit)
+        else:
+            n = 1999 if n is None else n
+            if n < 2 or not 0 <= digits <= 12:
+                parser.error("Expected --n >= 2 and --digits between 0 and 12")
+            a = b = (n, n - 2, 2)
+        printed = args.mode + ("." + "0" * digits if digits else "")
+        inputs = {"n": n}
+    result = check_caption(a, b, printed, printed)
 
-    # Different assignments may produce the same pair of success counts.
-    _, known, unknown = group
+    # The largest preset has 11 missing jobs. Enumerate them independently
+    # and compare the exact fractions, including when the totals differ.
+    na, sa, ua = a
+    nb, sb, ub = b
+    target = Fraction(printed)
     compatible = 0
     pairs = set()
-    for bits in product((0, 1), repeat=2 * unknown):
-        x = known + sum(bits[:unknown])
-        y = known + sum(bits[unknown:])
-        if x > y and all(round(Fraction(100 * k, n), digits) == int(args.mode)
-                         for k in (x, y)):
+    for bits in product((0, 1), repeat=ua + ub):
+        x, y = sa + sum(bits[:ua]), sb + sum(bits[ua:])
+        if (Fraction(x, na) > Fraction(y, nb)
+                and round(Fraction(100 * x, na), digits) == target
+                and round(Fraction(100 * y, nb), digits) == target):
             pairs.add((x, y))
             compatible += 1
-    print(json.dumps({"n": n, "printed": printed, **result,
+    print(json.dumps({**inputs, "printed": printed, **result,
                       "compatible_count_pairs": len(pairs),
                       "compatible_assignments": compatible,
-                      "total_assignments": 2 ** (2 * unknown)}, indent=2))
+                      "total_assignments": 2 ** (ua + ub)}, indent=2))
 
 
 if __name__ == "__main__":

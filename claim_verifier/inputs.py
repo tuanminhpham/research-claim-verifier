@@ -1,6 +1,16 @@
 """Read the audit CSVs, optionally checking every row against a protocol run ID."""
 
 import csv
+from pathlib import Path
+
+
+def check_register_file(submitted, register):
+    """Reject the same file under any name, including symbolic and hard links.
+
+    Separate files may contain the same IDs. Their origin remains a caller assumption.
+    """
+    if register is None or Path(register).samefile(submitted):
+        raise ValueError("Use an independent register file distinct from the submission roster")
 
 
 def read_rows(path, header, run_id=None):

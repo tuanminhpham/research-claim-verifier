@@ -1,7 +1,7 @@
 // The demo enumerates each unresolved outcome. Python inverts rounding intervals
 // instead, so the two implementations can check one another.
-import {validateKeys} from "./params.js?v=6";
-import {provenance} from "./provenance.js?v=6";
+import {validateKeys} from "./params.js?v=7";
+import {provenance} from "./provenance.js?v=7";
 
 const maxJobs = 1000000;
 function masks(unknown) {
@@ -24,9 +24,16 @@ export function jointOptions(params) {
     return n;
   }
   const modes = params.getAll("mode");
-  if (modes.length > 1 || (modes.length && !["80", "100"].includes(modes[0]))) {
-    throw new RangeError("Choose one mode: 100 or 80.");
+  if (modes.length > 1 || (modes.length && !["80", "100", "advanced"].includes(modes[0]))) {
+    throw new RangeError("Choose 100, 80 or advanced.");
   }
+  if (modes[0] === "advanced") {
+    if (params.has("n") || params.has("digits")) {
+      throw new RangeError("The unequal groups have fixed totals and precision. Choose 3 or 4 unknowns in A.");
+    }
+    return {mode:"advanced", unknown:integer("unknown", 3, 3, 4)};
+  }
+  if (params.has("unknown")) throw new RangeError("Only the unequal groups allow the unknown setting.");
   if (modes[0] === "80") {
     const n = integer("n", 1000, 1000, 3000);
     const digits = integer("digits", 1, 1, 1);
@@ -100,6 +107,14 @@ export function rateExamples() {
   });
 }
 
+// A compatible caption needs evidence before publication. An impossible one
+// must change even if every missing outcome becomes available.
+function decision(witness, recovery) {
+  return witness
+    ? {action:"recover", nextStep:recovery}
+    : {action:"revise", nextStep:"Even complete recovery of the missing records cannot confirm all three claims. Use the supported wording below."};
+}
+
 export function jointReport(n, digits, mode = "100") {
   const s = jointScenario(n, digits, mode);
   const {onTimePerGroup: known, unknownPerGroup: unknown} = s.groupInputs;
@@ -121,14 +136,70 @@ export function jointReport(n, digits, mode = "100") {
     revision: `Each group has ${n-2} confirmed on-time jobs out of ${n}, with two outcomes unresolved. The evidence does not establish a winner.`
   };
   return {
-    ...provenance(batch ? "joint-80-" + n : "joint-" + n + "-" + digits, ["docs/joint.js"], "rcv-demo-6"),
+    ...provenance(batch ? "joint-80-" + n : "joint-" + n + "-" + digits, ["docs/joint.js"], "rcv-demo-7"),
     experiment: "Synthetic equal groups. Each unresolved job can vary freely.",
     rule: "Strict lead on unrounded rates across all jobs. Round once, ties to even.",
     maskKey: "+ met the deadline, − missed it. Positions identify unresolved jobs.",
     note: "Counts refer to assignments. Multiple assignments may give the same pair of success counts. No likelihoods are assumed.",
     claim, ...evidence,
+    ...decision(s.witness, batch
+      ? "Check whether all three missing A jobs and exactly two of B’s three met the deadline. Only then can the original caption stand."
+      : "Recover the missing jobs to verify the exact ranking and both rates before keeping the caption."),
     replay: "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&" + query,
     command: "python -m claim_verifier.joint " + command,
     ...s
+  };
+}
+
+// Use one tile per pair of success counts. Group assignments with identical
+// counts, retaining their multiplicities for comparison with the Python replay.
+function buckets(total, known, unknown) {
+  const ways = Array(unknown + 1).fill(0);
+  for (const mask of masks(unknown)) ways[hits(mask)]++;
+  return ways.map((count, extra) => ({
+    extra, successes:known + extra, rate:percent(known + extra, total, 1), ways:count
+  }));
+}
+
+export function advancedReport(unknown) {
+  if (![3,4].includes(unknown)) throw new RangeError("Choose 3 or 4 unresolved A jobs.");
+  const a = [10000,7994,unknown], b = [3001,2394,7];
+  const left = buckets(...a), right = buckets(...b);
+  const printed = "80.0";
+  const matching = groups => groups.filter(r => r.rate === printed).map(r => r.successes);
+  const matchingA = matching(left), matchingB = matching(right);
+  const bestPair = [Math.max(...matchingA), Math.min(...matchingB)];
+  const countPairs = [];
+  const counts = {ranking:0, rate_a:0, rate_b:0, joint:0};
+  for (const x of left) for (const y of right) {
+    // The denominators differ. Use the unrounded rates for every decision.
+    const ranking = x.successes * b[0] > y.successes * a[0];
+    const rate_a = x.rate === printed, rate_b = y.rate === printed;
+    const checks = {ranking, rate_a, rate_b, joint:ranking && rate_a && rate_b};
+    const ways = x.ways * y.ways;
+    countPairs.push({a:x, b:y, ways, ...checks});
+    for (const key of Object.keys(counts)) if (checks[key]) counts[key] += ways;
+  }
+  const total = 2 ** (a[2] + b[2]);
+  const verdicts = Object.fromEntries(Object.entries(counts).map(([k,v]) => [k,level(v,total)]));
+  const witness = counts.joint ? bestPair : null;
+  const replay = "https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=" + unknown;
+  return {
+    ...provenance("joint-unequal-80-" + unknown, ["docs/joint.js"], "rcv-demo-7"),
+    mode:"advanced", printed, digits:1, replay,
+    command:"python -m claim_verifier.joint --mode advanced --unknown " + unknown,
+    experiment:"Synthetic unequal groups. Assess each export separately. Each unresolved outcome can vary freely.",
+    claim:"A had a higher on-time rate than B. Both rates rounded to 80.0%.",
+    rule:"Compare exact fractions across all jobs. Round once to one decimal place, ties to even.",
+    note:"Group inputs give total jobs, confirmed successes and unknowns. Each tile counts ways to reach a pair of success counts. No probabilities are assumed.",
+    groupInputs:{a,b}, matchingA, matchingB, bestPair, witness, counts, verdicts,
+    total, countPairs, totalCountPairs:countPairs.length,
+    compatibleCountPairs:countPairs.filter(r => r.joint).length,
+    explanation:witness
+      ? "A can lead at 7,998 against 2,400. The seven ways to reach this pair differ only in which B job missed its deadline."
+      : "Even A’s highest compatible rate falls below B’s lowest. A can lead only if at least one printed rate changes.",
+    ...decision(witness, "All four missing A jobs and exactly six of B’s seven must be on time. A single confirmed miss in A rules out the caption."),
+    revision:"A has 7,994 confirmed on-time jobs out of 10,000 with " + unknown +
+      " outcomes unresolved. B has 2,394 confirmed on-time jobs out of 3,001 with seven unresolved. The records establish no winner."
   };
 }

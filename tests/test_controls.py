@@ -7,6 +7,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from fractions import Fraction
+from itertools import product
 from pathlib import Path
 from unittest.mock import patch
 
@@ -83,3 +84,81 @@ class TestMatchedControls(unittest.TestCase):
             self.assertEqual(controls.main(), 1)
         self.assertEqual(json.loads(output.getvalue())["joint"],
                          dict(detected=8, missed=0, rejected=0, invalid=8))
+
+
+class TestAdvancedControls(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cli = subprocess.run(
+            [sys.executable, "-B", "-m", "claim_verifier.controls", "--advanced"],
+            cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True, check=True,
+        )
+        report = json.loads(cli.stdout)
+        cls.original = report["original"]
+        cls.advanced = report["advanced"]
+
+    def test_four_methods_on_two_separate_sets(self):
+        methods = ("separate", "n_only", "unique_only", "joint")
+        for report, n, detected in ((self.original, 8, [0, 6, 8, 8]),
+                                    (self.advanced, 1, [0, 0, 0, 1])):
+            self.assertEqual((report["pairs"], report["impossible"], report["possible"]),
+                             (n, n, n))
+            for method, hits in zip(methods, detected):
+                score = report[method]
+                self.assertEqual((score["detected"], score["missed"], score["rejected"]),
+                                 (hits, n - hits, 0), method)
+            self.assertEqual(report["joint"]["valid_witnesses"], n)
+            self.assertEqual(report["joint"]["invalid"], 0)
+        self.assertEqual(self.original["n_only"]["valid_witnesses"], 5)
+        self.assertEqual(self.advanced["n_only"]["valid_witnesses"], 0)
+
+    def test_one_more_hidden_miss_preserves_logged_lead_and_reverses_feasibility(self):
+        cases = self.advanced["cases"]
+        self.assertEqual([case["a"] for case in cases], [[10000, 7994, 3], [10000, 7994, 4]])
+        for case in cases:
+            a, b = case["a"], case["b"]
+            self.assertEqual(b, [3001, 2394, 7])
+            self.assertGreater(Fraction(a[1], a[0] - a[2]), Fraction(b[1], b[0] - b[2]))
+            self.assertEqual(case["matching_a"], list(range(7995, 7994 + a[2] + 1)))
+            self.assertEqual(case["matching_b"], [2400, 2401])
+            self.assertEqual(case["n_only_pair"], [8005, 2400])
+            self.assertGreater(case["n_only_pair"][0], a[1] + a[2])
+            self.assertEqual(case["best_pair"], [a[1] + a[2], 2400])
+        self.assertEqual([case["joint"] for case in cases], ["none", "some"])
+        self.assertEqual([case["witness"] for case in cases], [None, [7998, 2400]])
+
+    def test_assignment_counts_by_enumerating_binary_outcomes(self):
+        for case in self.advanced["cases"]:
+            na, sa, ua = case["a"]
+            nb, sb, ub = case["b"]
+            total = hits = 0
+            pairs = set()
+            for bits in product((0, 1), repeat=ua + ub):
+                total += 1
+                x, y = sa + sum(bits[:ua]), sb + sum(bits[ua:])
+                left, right = Fraction(100 * x, na), Fraction(100 * y, nb)
+                if left > right and round(left, 1) == round(right, 1) == 80:
+                    hits += 1
+                    pairs.add((x, y))
+            self.assertEqual((hits, total), (0, 1024) if ua == 3 else (7, 2048))
+            self.assertEqual((case["compatible_assignments"], case["total_assignments"]),
+                             (hits, total))
+            self.assertEqual(case["compatible_count_pairs"], len(pairs))
+            self.assertEqual(pairs, set() if ua == 3 else {(7998, 2400)})
+
+    def test_invalid_advanced_witness_fails_despite_correct_original_scores(self):
+        def broken(a, b, *args):
+            result = check_caption(a, b, *args)
+            if a == [10000, 7994, 4]:
+                result["witness"] = [8005, 2400]
+            return result
+
+        output = io.StringIO()
+        with patch.object(controls, "check_caption", broken), \
+                patch.object(sys, "argv", ["controls", "--advanced"]), \
+                redirect_stdout(output), redirect_stderr(io.StringIO()):
+            self.assertEqual(controls.main(), 1)
+        report = json.loads(output.getvalue())
+        self.assertEqual(report["original"], self.original)
+        self.assertEqual(report["advanced"]["joint"]["valid_witnesses"], 0)
+        self.assertEqual(report["advanced"]["joint"]["invalid"], 1)

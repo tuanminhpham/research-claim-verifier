@@ -1,7 +1,7 @@
 // Fixed teaching example. tests/test_demo.mjs checks these exact keys and
 // times against the public CSV files and compares every control state to Python.
-import {validateKeys} from "./params.js?v=5";
-import {provenance} from "./provenance.js?v=5";
+import {validateKeys} from "./params.js?v=7";
+import {provenance} from "./provenance.js?v=7";
 import {bounds, decide} from "./verifier.js";
 
 const ids = name => Array.from({length: 100}, (_, i) => name + ":" + (i + 1));
@@ -34,8 +34,9 @@ export function rosterScenario({source = "copied", timeouts = 0, deadline = 100}
   if (!settings.source.includes(source) || !settings.timeouts.includes(timeouts)
       || !settings.deadline.includes(deadline)) throw new RangeError("Unknown roster example setting");
 
+  // The register either checks a proposed list or defines the population directly.
   const proposed = new Set(source === "copied" ? log.keys() : register);
-  const missing = register.filter(id => !proposed.has(id));
+  const missing = source === "copied" ? register.filter(id => !proposed.has(id)) : [];
   const wrongDeadline = timeouts ? [...evidence].filter(([, ms]) => ms !== deadline).map(([id]) => id) : [];
   const issues = [];
   if (missing.length) issues.push("REGISTER_MISMATCH");
@@ -105,12 +106,13 @@ export function rosterReport(options) {
   return {
     ...provenance("edge-200", ["examples/submitted.csv", "examples/completed.csv",
       ...(source === "copied" ? ["examples/copied.csv"] : []),
-      ...(timeouts ? ["examples/timeouts.csv"] : [])]),
+      ...(timeouts ? ["examples/timeouts.csv"] : [])], "rcv-demo-7"),
     experiment: "Synthetic edge scheduling, 200 registered submissions and 180 logged completions",
     claimText: "A has a strictly higher on-time rate than B across all submissions",
     replay: "https://tuanminhpham.github.io/research-claim-verifier/?" + new URLSearchParams(query),
-    rosterOrigin: source === "copied" ? "Copied from the completion log" : "Original submission register",
-    reference: "examples/submitted.csv (assumed authoritative in this example)",
+    rosterOrigin: source === "copied" ? "Copied from the completion log"
+      : "The original register defines the population directly. No second list was checked.",
+    reference: source === "copied" ? "examples/submitted.csv" : null,
     roster: source === "copied" ? "examples/copied.csv" : "examples/submitted.csv",
     completions: "examples/completed.csv",
     timeoutFile: timeouts ? "examples/timeouts.csv" : null,

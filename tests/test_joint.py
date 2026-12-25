@@ -106,6 +106,42 @@ class TestJointCaption(unittest.TestCase):
             with self.subTest(printed=text), self.assertRaises(ValueError):
                 check_caption(valid, valid, "80", text)
 
+    def test_linked_outcomes_change_the_answer(self):
+        group = (3000, 2397, 3)
+        self.assertEqual(check_caption(group, group, "80.0", "80.0")["witness"], [2400, 2399])
+        # A counter fixing the six jobs at four hits rules out that pair.
+        allowed = [bits for bits in product((0, 1), repeat=6) if sum(bits) == 4]
+        self.assertEqual(len(allowed), 15)
+        for bits in allowed:
+            x, y = 2397 + sum(bits[:3]), 2397 + sum(bits[3:])
+            self.assertFalse(x > y and round(Fraction(x, 30), 1) == round(Fraction(y, 30), 1) == 80)
+        for model in ("linked", "unknown", None):
+            with self.assertRaisesRegex(ValueError, "shared constraints"):
+                check_caption(group, group, "80.0", "80.0", outcome_model=model)
+
+    def test_unequal_presets_and_incompatible_settings(self):
+        def run(*args):
+            return subprocess.run(
+                [sys.executable, "-m", "claim_verifier.joint", *args],
+                cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True,
+            )
+
+        for u, expected in ((3, None), (4, [7998, 2400])):
+            result = run("--mode", "advanced", "--unknown", str(u))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            record = json.loads(result.stdout)
+            self.assertEqual((record["a"], record["b"]), ([10000, 7994, u], [3001, 2394, 7]))
+            self.assertEqual(record["witness"], expected)
+            self.assertEqual(record["compatible_assignments"], 0 if u == 3 else 7)
+            self.assertEqual(record["total_assignments"], 2 ** (u + 7))
+        for args in (("--mode", "advanced", "--n", "1000"),
+                     ("--mode", "advanced", "--digits", "1"),
+                     ("--mode", "advanced", "--unknown", "5"),
+                     ("--mode", "80", "--unknown", "3")):
+            proc = run(*args)
+            self.assertEqual(proc.returncode, 2)
+            self.assertEqual(proc.stdout, "")
+
     def test_demo_cli(self):
         for n, digits, count in [(1999, 1, 0), (2000, 1, 2), (2000, 2, 0), (1999, 0, 5)]:
             with self.subTest(n=n, digits=digits):

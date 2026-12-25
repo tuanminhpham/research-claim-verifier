@@ -6,7 +6,7 @@ from collections import Counter
 from fractions import Fraction
 
 from . import _completion_rates, audit, compare, verdict
-from .inputs import read_rows
+from .inputs import check_register_file, read_rows
 
 KEYS = ["algorithm", "request_id"]
 
@@ -35,6 +35,8 @@ def main():
     a, b = args.left, args.right
 
     try:
+        if args.register is not None:
+            check_register_file(args.submitted, args.register)
         roster = list(read_rows(args.submitted, KEYS, args.run_id))
         events = list(read_rows(args.completed, KEYS + ["elapsed_ms"], args.run_id))
         missed = (read_rows(args.timeouts, KEYS + ["deadline_ms"], args.run_id)

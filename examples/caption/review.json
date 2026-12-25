@@ -1,5 +1,5 @@
 {
-  "schema": "rcv-caption-1",
+  "schema": "rcv-caption-2",
   "run_id": "edge-01",
   "deadline_ms": "100",
   "rule": "All registered jobs. Elapsed time <= deadline. Compare exact rates. Round once to the printed precision, ties to even.",
@@ -18,6 +18,7 @@
     "joint": "none",
     "witness": null
   },
+  "action": "revise",
   "reason": "No attainable count matches the printed rate for A.",
   "groups": {
     "A": {

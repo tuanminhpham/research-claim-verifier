@@ -1,6 +1,6 @@
 [
   {
-    "demoVersion": "rcv-demo-5",
+    "demoVersion": "rcv-demo-7",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",
@@ -11,7 +11,7 @@
     "claimText": "A has a strictly higher on-time rate than B across all submissions",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=roster",
     "rosterOrigin": "Copied from the completion log",
-    "reference": "examples/submitted.csv (assumed authoritative in this example)",
+    "reference": "examples/submitted.csv",
     "roster": "examples/copied.csv",
     "completions": "examples/completed.csv",
     "timeoutFile": null,
@@ -83,7 +83,7 @@
     "audit": null
   },
   {
-    "demoVersion": "rcv-demo-5",
+    "demoVersion": "rcv-demo-7",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",
@@ -92,8 +92,8 @@
     "experiment": "Synthetic edge scheduling, 200 registered submissions and 180 logged completions",
     "claimText": "A has a strictly higher on-time rate than B across all submissions",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register",
-    "rosterOrigin": "Original submission register",
-    "reference": "examples/submitted.csv (assumed authoritative in this example)",
+    "rosterOrigin": "The original register defines the population directly. No second list was checked.",
+    "reference": null,
     "roster": "examples/submitted.csv",
     "completions": "examples/completed.csv",
     "timeoutFile": null,
@@ -163,7 +163,7 @@
     }
   },
   {
-    "demoVersion": "rcv-demo-5",
+    "demoVersion": "rcv-demo-7",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",
@@ -173,8 +173,8 @@
     "experiment": "Synthetic edge scheduling, 200 registered submissions and 180 logged completions",
     "claimText": "A has a strictly higher on-time rate than B across all submissions",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&timeouts=20",
-    "rosterOrigin": "Original submission register",
-    "reference": "examples/submitted.csv (assumed authoritative in this example)",
+    "rosterOrigin": "The original register defines the population directly. No second list was checked.",
+    "reference": null,
     "roster": "examples/submitted.csv",
     "completions": "examples/completed.csv",
     "timeoutFile": "examples/timeouts.csv",
@@ -244,7 +244,7 @@
     }
   },
   {
-    "demoVersion": "rcv-demo-5",
+    "demoVersion": "rcv-demo-7",
     "runId": "edge-200",
     "inputSha256": {
       "examples/submitted.csv": "cd70ffe9b6b7dd5076d74b6eb1e3c60579edf8cfc1718230846e12f3ec86e6c4",
@@ -254,8 +254,8 @@
     "experiment": "Synthetic edge scheduling, 200 registered submissions and 180 logged completions",
     "claimText": "A has a strictly higher on-time rate than B across all submissions",
     "replay": "https://tuanminhpham.github.io/research-claim-verifier/?example=roster&source=register&timeouts=20&deadline=105",
-    "rosterOrigin": "Original submission register",
-    "reference": "examples/submitted.csv (assumed authoritative in this example)",
+    "rosterOrigin": "The original register defines the population directly. No second list was checked.",
+    "reference": null,
     "roster": "examples/submitted.csv",
     "completions": "examples/completed.csv",
     "timeoutFile": "examples/timeouts.csv",

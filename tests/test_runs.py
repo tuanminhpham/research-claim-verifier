@@ -81,13 +81,16 @@ class TestRunIdentity(unittest.TestCase):
         self.assert_withheld(result, "run-02-submitted.csv:2: Run ID mismatch")
         with tempfile.TemporaryDirectory() as tmp:
             log, missed = Path(tmp) / "partial.csv", Path(tmp) / "timeouts.csv"
+            register = Path(tmp) / "register.csv"
+            register.write_text("run_id,algorithm,request_id\nrun-01,B,1\nrun-01,A,1\n",
+                                encoding="utf-8")
             log.write_text("run_id,algorithm,request_id,elapsed_ms\nrun-01,A,1,100\n",
                            encoding="utf-8")
             for tag in ("run-01", "run-02"):
                 missed.write_text(f"run_id,algorithm,request_id,deadline_ms\n{tag},B,1,100\n",
                                   encoding="utf-8")
                 result = run_cli("--run-id", "run-01", "--timeouts", missed,
-                                 "--register", RUNS / "run-01-submitted.csv", completed=log)
+                                 "--register", register, completed=log)
                 if tag == "run-01":
                     self.assertEqual(result.returncode, 0, result.stderr)
                     self.assertIn("Ranking: A", result.stdout)

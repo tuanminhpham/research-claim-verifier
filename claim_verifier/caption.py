@@ -9,11 +9,11 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import _milliseconds, audit_counts
-from .inputs import parse_rows
+from .inputs import check_register_file, parse_rows
 from .joint import _matching_counts, check_caption
 
 KEYS = ["algorithm", "request_id"]
-VERSION = "rcv-caption-1"
+VERSION = "rcv-caption-2"
 
 
 def _read(files, role, path, run_id, field=None):
@@ -68,17 +68,19 @@ def _decision(a, b, match_a, match_b, result):
             f"the smallest compatible B rate ({match_b[0]}/{b[0]}).")
 
 
-def review_csv(submitted, completed, *, register, rates, deadline, run_id=None, timeouts=None):
+def review_csv(submitted, completed, *, register, rates, deadline, run_id=None,
+               timeouts=None, outcome_model="free"):
     """Return a JSON-ready audit of one fixed caption template for groups A and B.
 
     The caller supplies a separately sourced register and confirms a common clock,
     the observation window and the free-outcome model. Times are milliseconds.
+    The action applies to the original caption. A possible caption requires
+    further evidence before it can be retained. Use revised_caption meanwhile.
     """
     if not isinstance(rates, (tuple, list)) or len(rates) != 2:
         raise ValueError("Expected two printed percentage strings, A then B")
     pa, pb = rates
-    if Path(register).samefile(submitted):
-        raise ValueError("Use an independent register, not the submitted file itself")
+    check_register_file(submitted, register)
     files = {}
     roster = _read(files, "submitted", submitted, run_id)
     events = _read(files, "completed", completed, run_id, "elapsed_ms")
@@ -89,7 +91,7 @@ def review_csv(submitted, completed, *, register, rates, deadline, run_id=None, 
     if set(counts) != {"A", "B"}:
         raise ValueError("The caption template requires exactly two algorithms named A and B")
     a, b = counts["A"], counts["B"]
-    result = check_caption(a, b, pa, pb)
+    result = check_caption(a, b, pa, pb, outcome_model=outcome_model)
     original = (f"A had a higher on-time rate than B. "
                 f"A's rate rounds to {pa}%. B's rate rounds to {pb}%.")
     revised = " ".join((_ranking(a, b),
@@ -131,6 +133,7 @@ def review_csv(submitted, completed, *, register, rates, deadline, run_id=None, 
         ],
         "original_caption": original, "revised_caption": revised,
         "verdict": result,
+        "action": {"none": "revise", "some": "recover", "all": "retain"}[result["joint"]],
         "reason": _decision(a, b, groups["A"]["matching_success_counts_inclusive"],
                             groups["B"]["matching_success_counts_inclusive"], result),
         "groups": groups, "sources": files, "replay_argv": argv,
@@ -147,7 +150,12 @@ def main():
                         help="Printed percentages without %% signs. Keep trailing zeros.")
     parser.add_argument("--run-id", help="Enforce this leading run_id in every CSV row")
     parser.add_argument("--timeouts", help="CSV of confirmed misses with deadline_ms")
+    parser.add_argument("--outcome-model", action="append", metavar="MODEL",
+                        help="Protocol assumption (default free). Linked or unknown models withhold the review.")
     args = parser.parse_args()
+    if args.outcome_model and len(args.outcome_model) != 1:
+        parser.error("Supply exactly one outcome model")
+    args.outcome_model = args.outcome_model[0] if args.outcome_model else "free"
     try:
         report = review_csv(**vars(args))
     except (OSError, ValueError, csv.Error) as exc:
