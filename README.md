@@ -1,16 +1,19 @@
 # Research Claim Verifier
 
-An AI assistant wrote an [analysis and two passing tests](Edge-Denominator-Audit.ipynb) that counted only completed jobs. Including all submitted jobs reversed the ranking. This verifier checks a caption against an independent register and outcome logs so an author can **retain supported findings, revise a contradiction or recover missing evidence**.
+Research Claim Verifier checks a figure caption against an independent register of expected jobs and the available outcome logs. It asks whether **one set of outcomes** can support the claimed winner and both printed percentages.
 
-**Can every part of a figure caption be possible while the whole caption is impossible?**
+**Try Demo 6. Should the author revise this caption or look for missing records?**
 
 > A met a higher share of deadlines than B. Both rates rounded to 80.0%.
 
-[Try 1,000 jobs per scheduler](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=1000), then switch to [3,000](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=80&n=3000). The logged rates stay identical. The bounds stay at **79.9%–80.0%**. Each statement remains possible on its own. Why can all three hold together only in the larger batch?
+A leads in both synthetic logs. Each claim is possible on its own, and several counts in each group round to 80.0%. One missing record changes the decision.
 
-**Should you revise the caption or look for more evidence?** With 1,000 jobs, the two rates force a tie. With 3,000, recovering the right records could confirm the claim. For a harder test, [compare unequal groups](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=3). A leads in both logs, but one missing record changes what an author can verify.
+- [Three unknown outcomes in A](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=3). **Revise.** None of the 1,024 ways to complete the records supports all three claims.
+- [Four unknown outcomes in A](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=4). **Seek evidence.** Seven of 2,048 assignments work. They all give the same [pair of counts](#unequal-groups-at-800). The caption remains unverified.
 
-Use the [CSV walkthrough](CSV-to-Caption.ipynb) to trace a correction from job IDs to a revised caption. Explore [eight matched pairs](examples/matched-controls.json) to see when checking each statement separately misses a conflict. The prototype runs locally with no AI service.
+Inspect each export on its own. The second omits a confirmed miss in the first. If you have both, keep that miss and revise the caption. If only the second survives, you can write “A led among recorded outcomes. The ranking across all submitted jobs remains unresolved.”
+
+Follow the [CSV walkthrough](CSV-to-Caption.ipynb) from job IDs to an edited caption, [run the prototype](#run-the-python-prototype) locally or see [how we plan to test it on unseen records](#evaluation-on-unseen-records).
 
 | Try it in the browser | What to change | Inspect the calculation |
 | --- | --- | --- |
@@ -24,6 +27,8 @@ Use the [CSV walkthrough](CSV-to-Caption.ipynb) to trace a correction from job I
 The demo runs locally in the browser. Share the current URL to reproduce a setting or download the audit as JSON. [Run the checks](#reproduce-the-checks) offline with Python. No simulator, GPU or AI service is required.
 
 ## From CSV to a corrected caption
+
+An AI assistant wrote an [analysis and two passing tests](Edge-Denominator-Audit.ipynb). The program counted completed jobs. Neither test checked for missing submissions. Here is a smaller version of the same reversal.
 
 The [example log](examples/caption/completed.csv) shows A on time for 8 of 8 completed jobs and B for 9 of 10. The figure covers **all submitted jobs**. The [register](examples/caption/register.csv) lists ten per scheduler. A’s two missing IDs, `009` and `010`, appear in the [timeout evidence](examples/caption/timeouts.csv) at the figure’s 100 ms deadline.
 
@@ -43,7 +48,17 @@ python -m claim_verifier.caption examples/caption/submitted.csv examples/caption
 
 > B had a higher on-time rate than A. A met the deadline for 8 of 10 jobs (80.0%). B's rate rounds to 90.0%.
 
-The [JSON review](examples/caption/review.json) preserves B’s supported clause. Its `action` field describes what to do with the **original** caption. Use `revise` when it cannot hold, `recover` when more evidence could confirm it, and `retain` when every completion supports it. The `revised_caption` field gives a supported statement for the evidence available now. It reports the original and revised text, verdicts, exact counts, matching count ranges, affected IDs, input SHA-256 digests and replay arguments. Inspect the paths and identifiers before sharing a report.
+The [JSON review](examples/caption/review.json) preserves B’s supported rate. Read `verdict.joint` and `action` together for the **original** caption.
+
+| Joint verdict | Action | What to do |
+| --- | --- | --- |
+| `all` | `retain` | Every admissible completion supports the caption. Keep it. |
+| `none` | `revise` | No completion supports the caption. Correct the conflict and keep supported findings. |
+| `some` | `recover` | At least one completion supports the caption and another contradicts it. Inspect the possible counts and seek the missing records. |
+
+**If `recover` points to records that are permanently lost**, leave the original claim unverified and use `revised_caption` for wording supported now. A missing record alone cannot establish a miss. The report includes exact counts, matching ranges, affected IDs, file digests and replay arguments. Inspect paths and identifiers before sharing it.
+
+To trace the decision from the files to the report, follow these steps.
 
 1. [Check the input files](examples/caption/). The caption command requires a separate register. Confirm its independence, the common time origin and the observation window yourself. For tagged data every row must match the expected run.
 2. [Count the outcomes](claim_verifier/__init__.py). `audit_counts()` passes the original total, confirmed successes and unknown count for each group to the joint check. Reducing these to fractional bounds would lose the sample sizes.
@@ -73,11 +88,11 @@ Compare the two exports in the [additional pair](examples/advanced-80.json) sepa
 | Unresolved in A | A counts that print as 80.0% | Most favourable comparison for A | What should the author do? |
 | --- | --- | --- | --- |
 | [3 jobs](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=3) | 7,995–7,997 | 7,997/10,000 < 2,400/3,001 | **Revise.** No assignment works out of 1,024. |
-| [4 jobs](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=4) | 7,995–7,998 | 7,998/10,000 > 2,400/3,001 | **Recover the records.** Seven of 2,048 assignments work. |
+| [4 jobs](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=4) | 7,995–7,998 | 7,998/10,000 > 2,400/3,001 | **Possible, still unverified.** Seven of 2,048 assignments work. |
 
 B can have 2,400 or 2,401 successes at 80.0%. Only **(7,998, 2,400)** supports the full caption. That requires all four unknown jobs in A and exactly six of seven in B to be on time. If the omitted miss is confirmed, the claim fails again. Never discard known evidence to make a claim possible.
 
-The grid uses the number of additional on-time jobs in A and B. Select the tile at row 4, column 6 in the four-job export. Its seven assignments differ only in which B job missed. Download the JSON to check the counts, the exact comparison and the next step.
+The grid uses the number of additional on-time jobs in A and B. Select the tile at row 4, column 6 in the export with four unknowns in A. Its seven assignments differ only in which B job missed. These counts carry no probability weights. Download the JSON to check the counts, the exact comparison and the next step.
 
 **Does a small study need thousands of runs?** No. You can check the denominator, deadline and missing records at any sample size. For the specific display **80.0%**, the first denominator that admits two distinct success counts under ties-to-even rounding is 1,202. Both 961 and 962 successes then print as 80.0%. The [boundary test](tests/test_joint.py) checks all smaller denominators. The records can narrow the possibilities further. Report the real number of trials, even when there is only one matching count.
 
@@ -355,7 +370,9 @@ Run the [two cases separately](#reproduce-the-joint-check). With three unknowns 
 
 ### How percentages are rounded
 
-The CLI formats completed-only rates and both bounds from exact fractions. It rounds once to the nearest 0.01 percentage point, with ties to even. For 23 successes in 160 jobs, 14.375% displays as **14.38%** in all three places when every job was logged. For 1 in 160, 0.625% displays as **0.62%**. Rankings always use unrounded fractions. The Python `on_time` convenience function still returns floating-point percentages.
+The general audit (`python -m claim_verifier`) prints completed-only rates and both bounds to two decimal places. It rounds exact fractions once, with ties to even. For 23 successes in 160 jobs, 14.375% displays as **14.38%**. For 1 in 160, 0.625% displays as **0.62%**. Rankings always use unrounded fractions. The Python `on_time` convenience function returns floating-point percentages.
+
+The caption checker uses the precision supplied for each rate. Keep trailing zeros. **Check the source formatter first.** At one decimal place, 9 successes in 400 jobs give exactly 2.25%, which rounds to **2.2%** with ties to even. If the plotting tool prints **2.3%**, pause and verify its rounding convention before judging the caption. The verifier cannot infer that convention from a printed value.
 
 ### Supply your own records
 
@@ -431,9 +448,11 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## Evaluation on unseen records
 
-The [evaluation plan](EVALUATION.md) separates the public controls above from 48 planned reviews of 16 new runs and a blind challenge of eight raw input bundles. Each challenge goes through the full workflow from protocol approval to a traceable report. The plan defines [what blocks release](EVALUATION.md#release-decisions) even if aggregate scores meet the study targets.
+The current prototype runs the public examples. The [study plan](EVALUATION.md) covers four new export readers, protocol approval and tracing each claim to its source rows. The public controls and teaching examples stay outside the scored sets.
 
-Two [field pilots](EVALUATION.md#field-pilots) will compare separate and joint checks on Spark training jobs and NetLogo traffic simulations. They will record the author's decision even when the checks agree. Pilot data stay outside both scored sets. The planned [usability trial](EVALUATION.md#record-a-user-trial) scores unaided edits and decisions separately. No pilot or held-out results are reported here.
+- **[16 runs, 48 reviews](EVALUATION.md#application-cases).** Each run must support two ways to hide the same number of outcomes per group. One preserves the winner. The other leaves A’s lead unresolved. Only those 16 unresolved views can [expose a conflict that separate checks miss](EVALUATION.md#when-does-the-joint-check-change-the-decision).
+- **[Eight blind cases](EVALUATION.md#blind-challenge).** Two reviewers will record their calculations independently. Each raw input will go through the full workflow. A missed joint conflict, an invalid supporting pair or a false endorsement [blocks release](EVALUATION.md#release-decisions) even if the overall score meets its target.
+- **[Two field pilots](EVALUATION.md#field-pilots).** Four researchers have confirmed participation, two per group. Neither pilot has started. Each group will check one caption on Spark training jobs or NetLogo traffic simulations. The [usability trial](EVALUATION.md#record-a-user-trial) will report unaided first-attempt passes among everyone who starts, including people who stop early.
 
 ## Scope and provenance
 
