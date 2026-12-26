@@ -148,12 +148,14 @@ Run `python -m claim_verifier.controls` for the [original eight pairs](examples/
 | --- | ---: | ---: | ---: |
 | Check the lead, each rate and the printed order separately | 0/8 | No pair supplied | No |
 | Use sample sizes and rounding only | 6/8 | 5/8 | No |
-| Compare exact rates only when both compatible counts are unique | 8/8 | No pair supplied | No |
+| Unique-count rule | 8/8 | No pair supplied | No |
 | Check all three claims together against the records | 8/8 | 8/8 | Yes |
 
 None of the methods rejected a feasible case. The sample-size check chooses the largest A and smallest B counts that fit the printed rates. That policy can produce counts the records rule out. For example, 8,005 successes in A would print as 80.0% but exceed the maximum in either new export.
 
-The unique-count rule begins with separate checks and leaves the claim possible if more than one count fits either group. It catches every original conflict because each impossible example has a single matching count per side. Both groups in the new pair admit multiple counts. Only the joint check distinguishes the two cases among these four methods.
+**Why does the unique-count rule find 8/8 conflicts yet supply no pairs?** It returns only a decision. After the separate checks pass, it compares exact rates only if each group's records and printed percentage leave exactly one possible success count. Otherwise it leaves the caption possible. All eight original conflicts have a single matching count per group. Both groups in the additional 80.0% pair admit several counts, so only the joint check distinguishes those exports.
+
+Among the **eight feasible captions**, both counts are unique in just **2/8** cases before checking the ranking. Requiring A > B leaves exactly one supporting pair in **8/8**. For example, if each group of 3,000 can have 2,399 or 2,400 successes, only (2,400, 2,399) puts A ahead. [Reproduce the 2/8 and 8/8 results](EVALUATION.md#reproduce-the-unique-count-comparison).
 
 The [reference calculation](claim_verifier/controls.py) independently enumerates attainable pairs. The [CSV notebook](CSV-to-Caption.ipynb) recreates all 18 cases as temporary files and checks both the verdict and the action. These synthetic cases overlap with Demo 6 and stay outside the [planned evaluation](EVALUATION.md). They measure neither the frequency of errors in papers nor the effect on users.
 
@@ -465,11 +467,12 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## Evaluation on unseen records
 
-The current prototype runs the public examples. The [study plan](EVALUATION.md) covers four new export readers, protocol approval and tracing each claim to its source rows. The public controls and teaching examples stay outside the scored sets.
+The prototype runs the public examples. The [study plan](EVALUATION.md) covers four new export readers, protocol approval and tracing claims to source rows. Both scored sets exclude demos, public controls, teaching examples and pilot records.
 
-- **[16 runs, 48 reviews](EVALUATION.md#application-cases).** Each run must support two ways to hide the same number of outcomes per group. One preserves the winner. The other leaves A’s lead unresolved. Only those 16 unresolved views can [expose a conflict that separate checks miss](EVALUATION.md#when-does-the-joint-check-change-the-decision).
+- **[16 new runs, 48 reviews](EVALUATION.md#application-cases).** PTIT plans to run edge jobs, timed machine learning trials, ns-3 packet simulations and SUMO trips on its own equipment. Each format needs two A wins and two B wins. We will analyze each original with two masked copies. One preserves the winner and one leaves A’s lead unresolved. We will report [how often joint checking changes the decision](EVALUATION.md#when-does-the-joint-check-change-the-decision), including zero changes.
 - **[Eight blind cases](EVALUATION.md#blind-challenge).** Two reviewers will record their calculations independently. Each raw input will go through the full workflow. A missed joint conflict, an invalid supporting pair or a false endorsement [blocks release](EVALUATION.md#release-decisions) even if the overall score meets its target.
-- **[Two field pilots](EVALUATION.md#field-pilots).** Four researchers have confirmed participation, two per group. Neither pilot has started. Each group will check one AI-assisted caption using the same planned timed-trial reader. Spark uses elapsed time from job submission. NetLogo uses simulation steps per scheduled run. Both groups will test success, confirmed miss and unknown outcomes. The [usability trial](EVALUATION.md#record-a-user-trial) will report unaided first-attempt passes among everyone who starts, including people who stop early.
+- **[Captions from AI-generated programs](EVALUATION.md#keep-generated-captions-separate).** What errors survive a program’s own tests? We plan 56 model calls, eight to generate programs and 48 for direct reviews. Each passing program will process 12 unseen views locally, yielding up to 96 outputs in total. For each prompt, we will use independent labels to measure the share of unsupported claims the verifier flags and the share of supported claims it preserves.
+- **[Two field pilots](EVALUATION.md#field-pilots).** Four researchers have confirmed participation, two per group. Neither pilot has started. Each group will check one AI-assisted caption with the planned timed-trial reader. Spark uses elapsed time from job submission. NetLogo uses simulation steps per scheduled run. Both groups will test success, confirmed miss and unknown outcomes. We will record which input preparation steps each group completes unaided. The separate [usability trial](EVALUATION.md#record-a-user-trial) will count unaided first-attempt passes among all starters, including people who stop early.
 
 ## Scope and provenance
 

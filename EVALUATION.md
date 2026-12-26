@@ -9,6 +9,7 @@ The question is whether checking a ranking and two rounded rates together helps 
 | Public examples | Eight matched pairs and one additional pair | Reproduction and regression checks, separately for each set |
 | Application cases | 16 source runs, three views per run | 48 reviews grouped by source run |
 | Blind challenge | Four new synthetic pairs, one per format | Eight complete workflow results |
+| AI-generated programs | Eight first attempts and 12 views per passing program | Claims flagged and preserved by prompt, separate from 48 direct model reviews |
 | Field pilots | One caption per group | Two decisions on real exports, including unchanged decisions |
 | Usability trial | Individual researchers from both groups | Unaided edits and decisions on fresh cases |
 
@@ -16,7 +17,7 @@ Publish and freeze the protocol, formats, scoring rules and exclusions before te
 
 ## Keep the matched controls separate
 
-Run `python -m claim_verifier.controls --advanced`. The [eight pairs](examples/matched-controls.json) each contain one impossible caption and one possible caption. Every clause is individually possible. Check for eight detected conflicts, no rejected feasible captions and a valid supporting pair for each feasible case. Replaying the same 16 cases through the [CSV workflow](CSV-to-Caption.ipynb) adds no independent cases.
+Run `python -m claim_verifier.controls --advanced`. The [eight pairs](examples/matched-controls.json) each contain one impossible caption and one possible caption. Every clause is individually possible. For the joint check, expect eight detected conflicts, no rejected feasible captions and a valid supporting pair for each feasible case. Replaying the same 16 cases through the [CSV workflow](CSV-to-Caption.ipynb) adds no independent cases.
 
 In the [additional 80.0% pair](examples/advanced-80.json), each group has several attainable counts matching its printed rate. A rule that compares only unique counts catches every original conflict but cannot distinguish these exports. Reproduce both [Demo 6 decisions](README.md#unequal-groups-at-800) separately.
 
@@ -26,6 +27,30 @@ In the [additional 80.0% pair](examples/advanced-80.json), each group has severa
 | 4 | 7 of 2,048 | Seek evidence. All seven assignments give the same pair of counts (7,998 and 2,400). |
 
 These are counts of possibilities. The second export omits a miss recorded in the first. If both are available, retain the known miss. Do not count the two exports as independent research runs.
+
+### Reproduce the unique-count comparison
+
+The [unique-count rule](claim_verifier/controls.py) starts with the separate checks. If they pass, collect the attainable success counts in each group that match its printed rate. Compare the exact fractions only when both sets have one element. If either set has several elements, the rule leaves the caption possible. It returns a decision only. The [results table](README.md#eight-matched-control-pairs) therefore says “No pair supplied” even though this rule detects all eight original conflicts.
+
+For the **feasible** half of each original pair, ask two different questions. Do the records and printed rates alone determine one count per group? How many pairs remain after imposing A > B? Run this from the repository root to inspect the enumerated counts.
+
+```python
+from claim_verifier.controls import evaluate, load_manifest
+
+before, after = [], []
+for pair in load_manifest()["pairs"]:
+    report = evaluate({"pairs": [pair]}, pair_count=1, compare=True)
+    case, = [row for row in report["cases"] if row["joint"] == "some"]
+    if len(case["matching_a"]) == len(case["matching_b"]) == 1:
+        before.append(pair["id"])
+    if case["compatible_count_pairs"] == 1:
+        after.append(pair["id"])
+
+print(sorted(before))  # ['logged-lead-75', 'swap-groups-67']
+print(len(before), len(after))  # 2 8
+```
+
+Before ranking, only **2/8** feasible cases have one matching count per group. They are `logged-lead-75` (750, 752) and `swap-groups-67` (667, 200). In the first case A leads because 750/1,000 > 752/1,003. After ranking, **8/8** feasible captions have exactly one supporting pair.
 
 ## Freeze the inputs
 
@@ -55,7 +80,18 @@ Run [file identity](tests/test_cli.py) and [command-line](tests/test_repeated_op
 
 ### Application cases
 
-**Select runs before seeing verifier output.** The evaluation lead fixes the candidate and replacement order separately for each export format and original winner. Take the first two eligible A wins and the first two eligible B wins in each format. Determine the winner from the complete records using exact rates.
+PTIT plans to generate new candidate runs on its own equipment. The target is **four complete A/B comparisons per format**, 16 in total. Eligibility remains to be checked. This set excludes both pilots and the 16 toy runs in the [SUMO notebook](ANET_Claim_Audit_SUMO.ipynb).
+
+| Planned experiment | Independent register | Outcome evidence |
+| --- | --- | --- |
+| Edge scheduling | Job IDs from client submissions | Worker finish times and confirmed timeouts |
+| Time-limited machine learning | Trial IDs from the schedule | Training completion and timeout logs |
+| ns-3 packet delivery | Packet IDs logged by the sender | Receiver traces at the observation cutoff |
+| SUMO traffic | Scheduled trip IDs in the route file | TripInfo records and final status at the cutoff |
+
+**Select runs before seeing verifier output.** The evaluation lead will log the origin of each register and outcome file, verify access and record how IDs link the two. Require evidence for every outcome in the original run. A missing row alone cannot establish a miss.
+
+Determine each original winner from exact rates. Fix the order of candidates and reserves separately for each format and winner. Take the first two eligible A wins and the first two eligible B wins per format.
 
 1. Check eligibility from the source data. A complete run must permit two masked copies. Keep the register intact and hide the same number of outcomes in A across both copies, and likewise in B. Vary which IDs are hidden. Set the masking rule and how to choose among valid masks in advance.
 2. In the first copy, every admissible completion must preserve the original strict winner. In the second, at least one completion must allow A > B and another must allow A ≤ B. If B can win or tie but A can never win, the claim A > B is already false.
@@ -89,7 +125,7 @@ Apply the five comparisons below to both sets. Record what each method can estab
 | Exact rate bounds | Is a strict lead guaranteed, possible or impossible? |
 | Separate checks | Can each clause hold individually, with a compatible printed order? |
 | Sample sizes and rounding | Do the extreme counts allowed by rounding alone also fit the evidence? |
-| Unique-count rule | Does comparing the exact rates only when both counts are unique detect the conflict? |
+| [Unique-count rule](#reproduce-the-unique-count-comparison) | After separate checks pass, does comparing exact rates when each group has a single matching count expose a conflict? |
 | Joint check | Does one attainable pair satisfy all three clauses? Which counts support it or why is it impossible? |
 
 A full review labels each of the three clauses and their conjunction as true in all, some or no admissible completions. It supplies a valid pair whenever the full caption is possible. Retain guaranteed clauses, revise impossible claims and seek missing evidence for possible but unverified claims. If the missing records cannot be recovered, keep the original claim unverified and use the supported wording in [`revised_caption`](README.md#from-csv-to-a-corrected-caption). Count incorrect additions and supported facts dropped during editing.
@@ -112,19 +148,34 @@ Score all 48 views. Only **16 unresolved views** can reveal a conflict missed by
 | Separate checks passed | Among the 16 unresolved views, count those where each clause is possible on its own and A’s printed rate is at least B’s. |
 | Conflicts missed by separate checks | Among the views that pass, count those for which the independent reference finds no pair satisfying all three clauses together. |
 | Detection rate | Divide the number of those conflicts found by the verifier by the number established by the reference. If the reference finds zero, report zero conflicts and leave the rate undefined. |
-| Changes in action | For the same views, tabulate the action recommended by separate checks against the action recommended by joint checking. Include unchanged decisions and identify changes supported by the reference. |
+| Changes in action | For the same views, compare the actions recommended by separate and joint checks. Report how many changed, even if zero, how many stayed the same and which changes the reference supports. |
 
 Report equal printed rates separately. Within them, show how many views have unequal denominators **and** several matching counts on each side, how many contain a conflict and how often the decision changes. Keep conflicts with unique matching counts in the overall totals. Never pool the synthetic challenge or public controls with these counts. The selected runs cannot estimate the prevalence of errors in published work.
 
 ## Keep generated captions separate
 
-Freeze the model, token limits, inputs and scoring first. The cap is 56 model calls with no replacement attempts.
+Can the verifier catch unsupported claims in captions from programs that pass their own tests? Freeze the model, token limits, prompts, inputs and scoring first. Allow **56 model calls** with no retries. Keep the blind challenge out of this comparison.
 
-- **Eight generations.** Use two fresh sessions per format with identical data, register and test requests. Only one prompt specifies the denominator. Keep each first program, tests and caption template, including failures. Record executability, jobs counted, self-test results, abstentions and unscorable outputs. Report how many pass their own tests out of eight.
-- **48 direct reviews.** Ask the model to assess each application caption once. Exclude the blind challenge.
-- **Local reuse.** Freeze passing programs and run each on its format's 12 unseen cases. This yields at most 96 outputs with no additional model calls. Retain program and run IDs. Report missing outputs, failures, warnings on unsupported claims and false alarms on supported claims by prompt. Leave rates with zero denominators undefined.
+- **Eight generations.** Use two fresh sessions per format with example data outside the scored sets. Hold the inputs and test requests fixed. Vary only whether the prompt specifies the denominator. Save the first attempt, tests and caption template, including failures. Record what each program counts, whether it runs and how many of the eight pass their own tests.
+- **48 direct reviews.** Ask the model to assess each of the 48 application captions once. Score these answers separately.
+- **Local execution.** Freeze each passing program and run it on all 12 unseen views in its format (four runs with three views each). With eight passing programs, this yields at most **8 × 12 = 96 outputs** without further model calls. Keep the prompt, program, run and view IDs so each output can be traced to its source.
 
-Report the four prompt comparisons as exploratory. Keep direct reviews and program outputs separate from one another and from the verifier's scores.
+### Score the claims in generated captions
+
+Use the [independent reference](#independent-reference) to label the claims the program actually prints. For each view, use only its visible records and approved rules. A generated percentage can differ from the one in the fixed application caption. Recompute its label before inspecting the verifier’s answer.
+
+For each prompt condition, report the numerator and denominator for both measures. Count the ranking and each printed rate separately. A claim is supported if it holds in every admissible completion (`all`). A claim asserted as fact needs a warning if it holds in only some completions (`some`) or none (`none`).
+
+| Measure | Numerator | Denominator |
+| --- | --- | --- |
+| Unsupported claims flagged | Unsupported claims the verifier flags for revision or evidence recovery | All unsupported claims in scorable outputs |
+| Supported claims preserved | Supported claims the verifier retains in the reviewed caption | All supported claims in scorable outputs |
+
+**Scoring example.** In the [public CSV review](examples/caption/review.json), the verifier flags A’s lead and its 100.0% rate (2/2 unsupported claims). It keeps B’s 90.0% rate (1/1 supported claim). This example illustrates the calculation and stays outside the study.
+
+Record false alarms and dropped facts. Score the full caption separately so a joint conflict does not count as three clause errors. Decide whether an output is scorable from the independent evidence before running the verifier. If the verifier fails on a scorable output, keep its claims in the denominators and give no credit. Report failed runs, missing outputs, abstentions and unscorable captions by prompt. Give the number scored out of the number attempted. Leave rates with a zero denominator undefined.
+
+Treat the four paired prompt comparisons as exploratory. Keep these results separate from the direct model reviews and the frozen verifier scores. Reusing a view adds no new source run.
 
 ## Field pilots
 
@@ -132,7 +183,7 @@ Four researchers have confirmed participation, two from each group. Both groups 
 
 **One timed-trial reader for both pilots.** Before freezing the four formats, map sample Spark and NetLogo exports to the same timed-trial template used for machine learning trials. Keep one record per registered job or run, with its method, ID, clock origin, unit, observation window, outcome and links to the source rows. Preserve the original units. Keep pilot records separate from development and scoring.
 
-Ask each group to export its own register and logs, match IDs and verify clock origins, units and observation windows. For each step record elapsed time, obstacles, requests for help and assistance received. Report preparation time separately from time spent running the check and interpreting the report. Include incomplete attempts.
+Ask each group to export its own register and logs, match IDs and verify clock origins, units and observation windows. For each step record elapsed time, obstacles, requests for help and assistance received. Mark each step as completed unaided, completed with help or unfinished. Report preparation time separately from time spent running the check and interpreting the report. Assess unaided caption editing separately in the [user trial](#record-a-user-trial).
 
 Before comparing methods, test all three outcomes for each workflow with separate example records. Keep these mapping checks out of the 20 reader checks and the two pilot decisions.
 
