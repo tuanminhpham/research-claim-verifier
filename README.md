@@ -32,7 +32,7 @@ An AI assistant wrote an [analysis and two passing tests](Edge-Denominator-Audit
 
 The [example log](examples/caption/completed.csv) shows A on time for 8 of 8 completed jobs and B for 9 of 10. The figure covers **all submitted jobs**. The [register](examples/caption/register.csv) lists ten per scheduler. A’s two missing IDs, `009` and `010`, appear in the [timeout evidence](examples/caption/timeouts.csv) at the figure’s 100 ms deadline.
 
-Run this command from the repository root with Python 3.9 or later. Supply the two printed percentages in order, preserving trailing zeros.
+Run this command from the repository root with Python 3.9 or later. Supply the two printed percentages in order, preserving trailing zeros. For your own figures, [check how the plotting tool rounds percentages](#how-percentages-are-rounded) before acting on the report.
 
 ```bash
 python -m claim_verifier.caption examples/caption/submitted.csv examples/caption/completed.csv \
@@ -372,7 +372,24 @@ Run the [two cases separately](#reproduce-the-joint-check). With three unknowns 
 
 The general audit (`python -m claim_verifier`) prints completed-only rates and both bounds to two decimal places. It rounds exact fractions once, with ties to even. For 23 successes in 160 jobs, 14.375% displays as **14.38%**. For 1 in 160, 0.625% displays as **0.62%**. Rankings always use unrounded fractions. The Python `on_time` convenience function returns floating-point percentages.
 
-The caption checker uses the precision supplied for each rate. Keep trailing zeros. **Check the source formatter first.** At one decimal place, 9 successes in 400 jobs give exactly 2.25%, which rounds to **2.2%** with ties to even. If the plotting tool prints **2.3%**, pause and verify its rounding convention before judging the caption. The verifier cannot infer that convention from a printed value.
+The caption checker uses the precision of each printed rate, including trailing zeros. At one decimal place, **1,607/2,000 = 80.35%** falls exactly halfway between 80.3% and 80.4%. The last digit of **80.4%** is even. Converting to a binary float first can put the value just below the midpoint and produce 80.3%.
+
+**Check the figure before judging the caption.** Use the original plotting code and precision at [each relevant rounding boundary](EVALUATION.md#check-the-figure-before-scoring). If the rounding rule is unknown or the outputs disagree, withhold the verdict until you resolve the discrepancy. This is a manual check. The prototype cannot infer the source formatter from a printed rate.
+
+For example, A met 1,607 of 2,000 deadlines and B met 1,606 of 2,000. All outcomes are known. Under the exact ties-to-even rule, changing only A’s printed rate changes the decision on the full caption. A still leads in both checks.
+
+```python
+from claim_verifier.joint import check_caption
+
+a, b = (2000, 1607, 0), (2000, 1606, 0)
+for printed in ("80.3", "80.4"):
+    result = check_caption(a, b, printed, "80.3")
+    print(printed, result["ranking"], result["joint"], result["witness"])
+# 80.3 all none None
+# 80.4 all all [1607, 1606]
+```
+
+The [CSV regression test](tests/test_caption.py) checks that the correction changes only A’s rate and preserves the lead and B’s 80.3%. The [browser tests](tests/test_joint.mjs) check both tie directions and preserve 80.35% at two decimal places.
 
 ### Supply your own records
 
@@ -428,7 +445,7 @@ python -m unittest discover -s tests -v
 python tests/replay_notebook.py
 ```
 
-The **100 Python tests** include [repeated options on all five commands](tests/test_repeated_options.py), [source identity checks](tests/test_cli.py), [CSV decisions](tests/test_caption.py), [matched controls](tests/test_controls.py), [run IDs](tests/test_runs.py), [ID types](tests/test_ids.py), [SUMO cutoffs](tests/test_sumo.py) and [audit invariants](tests/test_verifier.py). The [joint tests](tests/test_joint.py) include 9,025 comparisons with independent enumeration, exact rounding boundaries, unequal groups and a shared constraint. The replay script runs the 27 code cells in the four notebooks and checks every output against the stored result.
+The **102 Python tests** include [repeated options on all five commands](tests/test_repeated_options.py), [source identity checks](tests/test_cli.py), [CSV decisions](tests/test_caption.py), [matched controls](tests/test_controls.py), [run IDs](tests/test_runs.py), [ID types](tests/test_ids.py), [SUMO cutoffs](tests/test_sumo.py) and [audit invariants](tests/test_verifier.py). The [joint tests](tests/test_joint.py) include 9,025 comparisons with independent enumeration, the [80.35% rounding boundary](#how-percentages-are-rounded), unequal groups and a shared constraint. The replay script runs the 27 code cells in the four notebooks and checks every output against the stored result.
 
 For the exhaustive check, each algorithm receives three jobs. Each job can be on time, late, timed out or unknown. For all **4⁶ = 4,096** inputs a separate reference implementation tries every success/failure assignment for the unknown jobs. The edge notebook checks the ranking. The Python suite and browser demo also check the strict claim. This finite exercise tests the logic on small batches. It does not estimate the frequency of errors in published studies.
 
@@ -452,7 +469,7 @@ The current prototype runs the public examples. The [study plan](EVALUATION.md) 
 
 - **[16 runs, 48 reviews](EVALUATION.md#application-cases).** Each run must support two ways to hide the same number of outcomes per group. One preserves the winner. The other leaves A’s lead unresolved. Only those 16 unresolved views can [expose a conflict that separate checks miss](EVALUATION.md#when-does-the-joint-check-change-the-decision).
 - **[Eight blind cases](EVALUATION.md#blind-challenge).** Two reviewers will record their calculations independently. Each raw input will go through the full workflow. A missed joint conflict, an invalid supporting pair or a false endorsement [blocks release](EVALUATION.md#release-decisions) even if the overall score meets its target.
-- **[Two field pilots](EVALUATION.md#field-pilots).** Four researchers have confirmed participation, two per group. Neither pilot has started. Each group will check one caption on Spark training jobs or NetLogo traffic simulations. The [usability trial](EVALUATION.md#record-a-user-trial) will report unaided first-attempt passes among everyone who starts, including people who stop early.
+- **[Two field pilots](EVALUATION.md#field-pilots).** Four researchers have confirmed participation, two per group. Neither pilot has started. Each group will check one AI-assisted caption using the same planned timed-trial reader. Spark uses elapsed time from job submission. NetLogo uses simulation steps per scheduled run. Both groups will test success, confirmed miss and unknown outcomes. The [usability trial](EVALUATION.md#record-a-user-trial) will report unaided first-attempt passes among everyone who starts, including people who stop early.
 
 ## Scope and provenance
 

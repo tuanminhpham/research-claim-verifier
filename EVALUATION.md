@@ -31,7 +31,19 @@ These are counts of possibilities. The second export omits a miss recorded in th
 
 For each case record the code revision, file digests, inclusion rule, independently sourced register, expected run, clock origin and unit, observation window, deadline, rounding convention and assumptions about unknown outcomes. Record who approved them. A matching list of IDs cannot establish source independence.
 
-**Check the plotting tool before scoring.** Reproduce a rounding tie with the same formatter and precision as the figure. For example, 9/400 gives 2.25%, which should print as 2.2% at one decimal under [ties to even](README.md#how-percentages-are-rounded). Record the input and actual output. If the source prints 2.3% or the convention is unknown, pause and resolve the mismatch. Keep the original export. A formatting mismatch alone does not establish a false scientific claim.
+### Check the figure before scoring
+
+Rank the exact fractions. For this study, round each percentage once to one decimal place, with [ties to even](README.md#how-percentages-are-rounded). Verify the figure’s formatting separately before interpreting a verdict.
+
+1. For each group, use its actual denominator and the range of attainable success counts. At each rounding boundary in that range, test the exact tie and the nearest count on either side wherever attainable. Also replay the original numerator and denominator used to plot the figure.
+2. Replay those counts through the original calculation and formatter at the figure’s precision. Compare the output with exact arithmetic. Record the tool version, counts, denominator, precision, expected text and actual text. Keep the original export.
+3. **Withhold the verdict** if the rule is unknown or any output differs. Resolve the discrepancy and repeat the check before scoring. A formatting difference alone cannot establish that the scientific claim is false. The current prototype relies on the reviewer to perform this step.
+
+Passing a single tie check is insufficient. At one decimal place, 9/400 (2.25%) rounds down to 2.2% and 11/400 (2.75%) rounds up to 2.8%. A formatter can pass both and still print 80.3% for 1,607/2,000 (80.35%) after a floating-point conversion. The exact result is **80.4%**.
+
+The [joint regression](tests/test_joint.py) holds B at 1,606/2,000 (80.3%). A leads by one job regardless of how the figure displays the rates. Under the confirmed rule, only 80.4% for A supports the full caption at one decimal place. The [CSV check](tests/test_caption.py) verifies the correction and the [browser check](tests/test_joint.mjs) verifies the display. These public checks stay outside the scored sets.
+
+### Verify the readers and approval step
 
 1. **20 reader checks.** Freeze one export template each for edge jobs, time-limited machine learning trials, ns-3 packets and SUMO trips. Per format, accept one valid bundle and reject four single changes with a specific reason. Remove a required roster ID while keeping the independent register intact, change a timeout deadline, swap in a different run, or change the clock origin. This gives four acceptances and 16 refusals. An absent outcome for a registered ID may simply be unknown.
 2. **Two approval checks.** Stop once for missing protocol approval and once for an unresolved dependency among outcomes. For example, fixing four successes among six unknown jobs in the 3,000-job example leaves 15 assignments and no solution. Do not apply the free-outcome rule under that constraint.
@@ -116,16 +128,18 @@ Report the four prompt comparisons as exploratory. Keep direct reviews and progr
 
 ## Field pilots
 
-Four researchers have confirmed participation, two from each group. Both groups have access to an independent run register and outcome logs. Each group will check one AI-assisted caption. Use a common trial template with explicit clock units.
+Four researchers have confirmed participation, two from each group. Both groups have access to an independent run register and outcome logs. Each group will check one AI-assisted caption. Neither pilot has started.
 
-Check sample export layouts before freezing the readers. Keep pilot inputs separate from development and scoring. Before comparing methods, document how each workflow maps a record to success, confirmed miss or unknown.
+**One timed-trial reader for both pilots.** Before freezing the four formats, map sample Spark and NetLogo exports to the same timed-trial template used for machine learning trials. Keep one record per registered job or run, with its method, ID, clock origin, unit, observation window, outcome and links to the source rows. Preserve the original units. Keep pilot records separate from development and scoring.
 
 Ask each group to export its own register and logs, match IDs and verify clock origins, units and observation windows. For each step record elapsed time, obstacles, requests for help and assistance received. Report preparation time separately from time spent running the check and interpreting the report. Include incomplete attempts.
 
-| Workflow | Denominator and event | Incomplete evidence |
-| --- | --- | --- |
-| Spark training, bagging versus boosting | All submitted jobs per method. Measure elapsed time from submission to valid output against a predeclared inclusive deadline. | Count confirmed timeouts at that deadline as misses. A missing completion alone is unresolved. |
-| NetLogo traffic, DQN versus SARSA | All scheduled runs per method. Check a preset mean traffic speed in ten non-overlapping 5,000-step windows through step 50,000. | A qualifying window establishes success even if later records are missing. Require complete evidence of no qualifying window for a miss. Otherwise leave the run unresolved. |
+Before comparing methods, test all three outcomes for each workflow with separate example records. Keep these mapping checks out of the 20 reader checks and the two pilot decisions.
+
+| Workflow and unit | Success | Confirmed miss | Unknown |
+| --- | --- | --- | --- |
+| Spark training, bagging versus boosting. Count every submitted job per method. Start the clock at submission. | Valid output arrives at or before the preset deadline. | Elapsed time to valid output exceeds the deadline, or a timeout is confirmed at that deadline. | No valid output is recorded and the evidence cannot establish a miss. |
+| NetLogo traffic, DQN versus SARSA. Count every scheduled run per method. Use ten consecutive, non-overlapping 5,000-step windows through step 50,000. | Mean traffic speed reaches the preset target in any window, even if later windows are missing. | All ten windows are observed and below target. | No observed window reaches the target and at least one window is missing or incomplete. |
 
 Compare separate and joint checks on each original caption. Record the two denominators, matching count ranges, original and supported wording, action, source rows and rule. Report whether the action changed, including no change. Report how often each group admitted multiple counts and whether any joint conflict occurred. Do not create extra observations from simulation steps or Spark subtasks to force a rounding example. Use pilot feedback to improve the tutorial.
 

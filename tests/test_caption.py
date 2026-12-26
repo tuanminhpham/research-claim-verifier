@@ -129,6 +129,23 @@ class TestCaption(unittest.TestCase):
                 self.assertEqual(r["revised_caption"].count(correct), 2)
                 self.assertIn("equal", r["revised_caption"])
 
+    def test_csv_corrects_only_the_80_35_percent_tie(self):
+        with tempfile.TemporaryDirectory() as name:
+            files = symmetric_csv(Path(name), n=2000, hits=1607, unknown=0)
+            # One more late job in B gives 1,606 successes against A's 1,607.
+            log = files["completed"]
+            log.write_text(log.read_text().replace("B,1606,100", "B,1606,101"))
+            report = review_csv(**files, deadline=100, rates=["80.3", "80.3"])
+            self.assertEqual(report["action"], "revise")
+            self.assertEqual(report["revised_caption"], (
+                "A had a higher on-time rate than B. "
+                "A met the deadline for 1607 of 2000 jobs (80.4%). "
+                "B's rate rounds to 80.3%."
+            ))
+            corrected = review_csv(**files, deadline=100, rates=["80.4", "80.3"])
+            self.assertEqual(corrected["action"], "retain")
+            self.assertEqual(corrected["verdict"]["witness"], [1607, 1606])
+
     def test_keep_the_entire_guaranteed_caption(self):
         with tempfile.TemporaryDirectory() as name:
             files = symmetric_csv(Path(name), 10, 9, 0)

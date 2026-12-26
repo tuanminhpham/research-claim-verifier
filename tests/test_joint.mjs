@@ -22,6 +22,11 @@ for (const args of [[0,1,3], [11,10,1], [3,1.5,0], [1,NaN,1], [-1,5,0]]) {
 }
 assert.equal(percent(1,160,2), "0.62");
 assert.equal(percent(23,160,2), "14.38");
+// Exact ties at 80.25% and 80.35% go to the even last digit.
+assert.equal(percent(1605,2000,1), "80.2");
+assert.equal(percent(1606,2000,1), "80.3");
+assert.equal(percent(1607,2000,1), "80.4");
+assert.equal(percent(1607,2000,2), "80.35");
 assert.equal(percent(1998,1999,1), "99.9");
 assert.equal(percent(1999,2000,1), "100.0");
 assert.deepEqual(rateExamples().map(row => row.cases.map(c => c.verdict)),

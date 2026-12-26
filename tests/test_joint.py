@@ -84,6 +84,19 @@ class TestJointCaption(unittest.TestCase):
         self.assertEqual((odd["rate_a"], odd["rate_b"]), ("none", "none"))
         self.assertIsNone(odd["witness"])
 
+    def test_80_35_percent_tie_preserves_the_exact_lead(self):
+        # A is exactly halfway between 80.3% and 80.4%. Converting the
+        # fraction to a binary float first can move it below that boundary.
+        a, b = (2000, 1607, 0), (2000, 1606, 0)
+        for printed, label, witness in (("80.4", "all", [1607, 1606]),
+                                        ("80.3", "none", None),
+                                        ("80.35", "all", [1607, 1606])):
+            with self.subTest(printed=printed):
+                self.assertEqual(check_caption(a, b, printed, "80.3"), {
+                    "ranking": "all", "rate_a": label, "rate_b": "all",
+                    "joint": label, "witness": witness,
+                })
+
     def test_sub_float_lead_and_unequal_totals(self):
         n = 10 ** 30
         result = check_caption((n, n - 1, 0), (n - 1, n - 2, 0), "100", "100.0")
