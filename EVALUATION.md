@@ -1,15 +1,17 @@
 # Evaluating a caption checker on unseen records
 
-**Study plan.** The [prototype](README.md) runs the public examples today. The four study-specific export readers, protocol approval step and full tracing of claims to source rows are planned work. Neither field pilot has started. There are no user trial or held-out scores to report.
+**Study plan.** The [CSV prototype](README.md#from-csv-to-a-corrected-caption) checks a strict A lead and two supplied percentages. It assumes that unknown outcomes can vary freely. The four export readers, recorded protocol approval and full tracing of claims to source rows are planned work. Neither field pilot has started. There are no user trial or held-out scores to report.
 
 The question is whether checking a ranking and two rounded rates together helps authors decide what to retain, when to revise a caption and which records could settle an open question.
 
 | Evidence | Unit of analysis | What to report |
 | --- | --- | --- |
 | Public examples | Eight matched pairs and one additional pair | Reproduction and regression checks, separately for each set |
+| Clean installation | Four independent replays on separate data | One fully supported caption retained and traced per format |
 | Application cases | 16 source runs, three views per run | 48 reviews grouped by source run |
 | Blind challenge | Four new synthetic pairs, one per format | Eight complete workflow results |
-| AI-generated programs | Eight first attempts and 12 views per passing program | Claims flagged and preserved by prompt, separate from 48 direct model reviews |
+| AI-generated programs | Eight first attempts and 12 views per passing program | [Conflicts caught beyond each baseline](#compare-whole-captions), extra false alarms and individual claim scores by prompt |
+| Direct model reviews | One response per fixed application caption | 48 separate assessments of the same application views |
 | Field pilots | One caption per group | Two decisions on real exports, including unchanged decisions |
 | Usability trial | Individual researchers from both groups | Unaided edits and decisions on fresh cases |
 
@@ -54,7 +56,9 @@ Before ranking, only **2/8** feasible cases have one matching count per group. T
 
 ## Freeze the inputs
 
-For each case record the code revision, file digests, inclusion rule, independently sourced register, expected run, clock origin and unit, observation window, deadline, rounding convention and assumptions about unknown outcomes. Record who approved them. A matching list of IDs cannot establish source independence.
+For each case record the code revision, file digests, population and inclusion rule, independently sourced register, expected run, clock origin and unit, observation window, deadline, rounding convention and assumptions about unknown outcomes. A matching list of IDs cannot establish source independence.
+
+In the planned workflow, record who approved these inputs and rules before issuing a verdict. Stop if approval is missing, clocks disagree or a constraint links outcomes. In the current prototype, the reviewer checks provenance and assumptions manually. The [caption command](claim_verifier/caption.py) defaults to `free` and refuses an explicitly linked or unknown outcome model.
 
 ### Check the figure before scoring
 
@@ -72,7 +76,7 @@ The [joint regression](tests/test_joint.py) holds B at 1,606/2,000 (80.3%). A le
 
 1. **20 reader checks.** Freeze one export template each for edge jobs, time-limited machine learning trials, ns-3 packets and SUMO trips. Per format, accept one valid bundle and reject four single changes with a specific reason. Remove a required roster ID while keeping the independent register intact, change a timeout deadline, swap in a different run, or change the clock origin. This gives four acceptances and 16 refusals. An absent outcome for a registered ID may simply be unknown.
 2. **Two approval checks.** Stop once for missing protocol approval and once for an unresolved dependency among outcomes. For example, fixing four successes among six unknown jobs in the 3,000-job example leaves 15 assignments and no solution. Do not apply the free-outcome rule under that constraint.
-3. **Four independent replays.** A second reviewer installs the frozen revision in a clean environment and reproduces one report per format. Trace every retained or edited clause to input rows and the rule applied.
+3. **Four independent replays.** A second reviewer installs the frozen revision in a clean environment. Use fresh files outside both scored sets, one fully supported caption per format. Run each from raw files through approval to the report. Require `all` for the three clauses and their conjunction, `retain` for the action and a trace from every clause to its source rows and rule. Record the result of each replay separately. Never expose an application original through a replay.
 
 Run [file identity](tests/test_cli.py) and [command-line](tests/test_repeated_options.py) regressions separately. A roster reused as its own register, including a link to the same file, must fail. A separate copy still needs a provenance check. Repeated options must fail in either order before reading records or printing a verdict. These regressions do not inflate the 20 reader checks.
 
@@ -80,7 +84,7 @@ Run [file identity](tests/test_cli.py) and [command-line](tests/test_repeated_op
 
 ### Application cases
 
-PTIT plans to generate new candidate runs on its own equipment. The target is **four complete A/B comparisons per format**, 16 in total. Eligibility remains to be checked. This set excludes both pilots and the 16 toy runs in the [SUMO notebook](ANET_Claim_Audit_SUMO.ipynb).
+The evaluation lead will generate candidates and reserves on PTIT equipment in April 2027. Allow 10 hours per format for generation and a further 100 hours across formats for selection, masking and blind case design. By **30 April 2027**, check whether each format has two eligible A wins and two eligible B wins. The target is 16 complete A/B comparisons. Log any shortfall. Both pilots and the 16 toy runs in the [SUMO notebook](ANET_Claim_Audit_SUMO.ipynb) stay separate.
 
 | Planned experiment | Independent register | Outcome evidence |
 | --- | --- | --- |
@@ -150,19 +154,37 @@ Score all 48 views. Only **16 unresolved views** can reveal a conflict missed by
 | Detection rate | Divide the number of those conflicts found by the verifier by the number established by the reference. If the reference finds zero, report zero conflicts and leave the rate undefined. |
 | Changes in action | For the same views, compare the actions recommended by separate and joint checks. Report how many changed, even if zero, how many stayed the same and which changes the reference supports. |
 
-Report equal printed rates separately. Within them, show how many views have unequal denominators **and** several matching counts on each side, how many contain a conflict and how often the decision changes. Keep conflicts with unique matching counts in the overall totals. Never pool the synthetic challenge or public controls with these counts. The selected runs cannot estimate the prevalence of errors in published work.
+**Which conflicts could the unique-count rule miss?** Start with all 16 unresolved views. Report how many remain after each successive condition, including zero.
+
+1. Both percentages and the ranking pass separate checks, including printed order.
+2. The two printed percentages are equal.
+3. At least one group has more than one attainable count matching its printed rate.
+
+Only the last subset can expose a miss by the unique-count rule. Under the same one-decimal rounding rule, a higher printed A rate puts every matching A fraction above every matching B fraction. If both counts are unique, the rule compares the exact fractions. Multiple counts alone do not establish a conflict. Use the independent reference to count actual conflicts, detections and changes in action.
+
+Within that subset, also report unequal denominators with several matching counts on **both** sides, as in [Demo 6](README.md#unequal-groups-at-800). Keep all 48 views in the main scores. Never pool the blind challenge or public controls with these counts. The selected runs cannot estimate the prevalence of errors in published work.
 
 ## Keep generated captions separate
 
-Can the verifier catch unsupported claims in captions from programs that pass their own tests? Freeze the model, token limits, prompts, inputs and scoring first. Allow **56 model calls** with no retries. Keep the blind challenge out of this comparison.
+Can a program pass its own tests while producing a caption that needs revision? In the [synthetic edge example](Edge-Denominator-Audit.ipynb), the prompt left the denominator implicit. The program counted completed jobs and both tests passed. Confirmed timeouts reversed the ranking across all submissions. Use this example for teaching only.
 
-- **Eight generations.** Use two fresh sessions per format with example data outside the scored sets. Hold the inputs and test requests fixed. Vary only whether the prompt specifies the denominator. Save the first attempt, tests and caption template, including failures. Record what each program counts, whether it runs and how many of the eight pass their own tests.
+Freeze one model, prompts, inputs, scoring rules and limits before **56 model calls** with no retries. Allow up to 16,000 input tokens and 4,000 output tokens per call, including reasoning in the output limit. Check that the configuration supports all 56 calls before starting. Keep the blind challenge and the four clean replays out of this comparison.
+
+- **Eight generations.** Use two fresh sessions per format with example data outside the scored sets. Ask for code, tests and two percentages to one decimal place in both sessions. Vary only whether the prompt specifies the denominator. Save the first attempt, tests and caption template, including failures. Record what each program counts, whether it runs and how many of the eight pass their own tests.
 - **48 direct reviews.** Ask the model to assess each of the 48 application captions once. Score these answers separately.
-- **Local execution.** Freeze each passing program and run it on all 12 unseen views in its format (four runs with three views each). With eight passing programs, this yields at most **8 × 12 = 96 outputs** without further model calls. Keep the prompt, program, run and view IDs so each output can be traced to its source.
+- **Local execution.** Freeze each passing program and run it in isolation on all 12 unseen views in its format (four runs with three views each). With eight passing programs, this yields at most **8 × 12 = 96 outputs** without further model calls. Keep the prompt, program, run and view IDs so each output can be traced to its source.
+
+### Decide which outputs can be scored
+
+Before seeing any method’s verdict, apply the same rules to both prompt conditions.
+
+- Score a caption when it names a strict winner, gives one percentage per group at the requested precision and can be evaluated against the visible records under the approved rules. Equal printed rates can accompany a strict lead. An explicit tie is a different claim. Preserve the raw output and report deviations from the requested precision separately, without rounding again.
+- If the caption states **B > A**, map B to the checker’s left group and A to the right. Swap the labels, printed rates and associated records together. Choose the mapping from the claim, even if the records favor the other side. Preserve the originals and map the results back for reporting. This is an evaluation step outside the fixed CSV template.
+- For each prompt condition, report how many of the four generation attempts produce a program that passes its own tests. Then report scorable captions over all attempted local runs, including attempts that produced no output. A failed generation contributes no local runs. List explicit ties, incomplete captions, abstentions, missing outputs and execution failures separately. Record the reason for any other exclusion.
 
 ### Score the claims in generated captions
 
-Use the [independent reference](#independent-reference) to label the claims the program actually prints. For each view, use only its visible records and approved rules. A generated percentage can differ from the one in the fixed application caption. Recompute its label before inspecting the verifier’s answer.
+Two reviewers independently label the ranking, each printed rate and the **whole caption** using the [reference procedure](#independent-reference). Use only the view’s visible records and approved rules. A program may print different percentages from the fixed application caption. Recompute the labels and lock them before inspecting any method’s answer.
 
 For each prompt condition, report the numerator and denominator for both measures. Count the ranking and each printed rate separately. A claim is supported if it holds in every admissible completion (`all`). A claim asserted as fact needs a warning if it holds in only some completions (`some`) or none (`none`).
 
@@ -173,7 +195,22 @@ For each prompt condition, report the numerator and denominator for both measure
 
 **Scoring example.** In the [public CSV review](examples/caption/review.json), the verifier flags A’s lead and its 100.0% rate (2/2 unsupported claims). It keeps B’s 90.0% rate (1/1 supported claim). This example illustrates the calculation and stays outside the study.
 
-Record false alarms and dropped facts. Score the full caption separately so a joint conflict does not count as three clause errors. Decide whether an output is scorable from the independent evidence before running the verifier. If the verifier fails on a scorable output, keep its claims in the denominators and give no credit. Report failed runs, missing outputs, abstentions and unscorable captions by prompt. Give the number scored out of the number attempted. Leave rates with a zero denominator undefined.
+Record false alarms and dropped facts. A conflict in the whole caption does not imply three clause errors. Keep verifier failures in the relevant denominators, log them and give no credit. Leave any rate with a zero denominator undefined.
+
+### Compare whole captions
+
+For each prompt condition, run the joint check and both baselines on **the same scorable outputs**. Compare against separate checks and against the [unique-count rule](#reproduce-the-unique-count-comparison) one at a time. Use the actual printed claims for all three methods. Include captions even when the two printed rates differ.
+
+| Report for each baseline | Count once per caption |
+| --- | --- |
+| Missed conflicts | The reference says `none` but the baseline allows the caption. |
+| Additional conflicts caught | Among those misses, the joint check correctly returns `none` and recommends `revise`. |
+| Detection rate on misses | Divide additional conflicts caught by missed conflicts. If the baseline missed zero, report the zero count and leave the rate undefined. |
+| Extra false alarms | The reference says `all` or `some`, the baseline allows the caption and the joint check wrongly requires revision. |
+
+Report the action against the reference for every scorable caption. Seeking evidence for `some` is correct. An unnecessary revision of a feasible caption is a separate measure from a warning on an individually guaranteed claim. A verifier failure cannot remove a baseline miss from the denominator.
+
+**Worked example using public data.** In the [two 80.0% exports](README.md#unequal-groups-at-800), all three individual labels are `some` in both files. Each baseline allows both captions. With three unknowns in A, the joint check catches the one missed conflict. With four, it correctly requests evidence. For each baseline, the detection rate is 1/1 with zero extra false alarms. Keep these public controls out of the scores for generated captions.
 
 Treat the four paired prompt comparisons as exploratory. Keep these results separate from the direct model reviews and the frozen verifier scores. Reusing a view adds no new source run.
 

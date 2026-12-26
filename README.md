@@ -6,7 +6,7 @@ Research Claim Verifier checks a figure caption against an independent register 
 
 > A met a higher share of deadlines than B. Both rates rounded to 80.0%.
 
-A leads in both synthetic logs. Each claim is possible on its own, and several counts in each group round to 80.0%. One missing record changes the decision.
+A leads among the recorded outcomes in both synthetic logs. The three individual checks give the same answer in both files. Each claim holds in some completions of the records. **Checking all three together** reveals why one missing record changes the decision.
 
 - [Three unknown outcomes in A](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=3). **Revise.** None of the 1,024 ways to complete the records supports all three claims.
 - [Four unknown outcomes in A](https://tuanminhpham.github.io/research-claim-verifier/?example=joint&mode=advanced&unknown=4). **Seek evidence.** Seven of 2,048 assignments work. They all give the same [pair of counts](#unequal-groups-at-800). The caption remains unverified.
@@ -28,9 +28,11 @@ The demo runs locally in the browser. Share the current URL to reproduce a setti
 
 ## From CSV to a corrected caption
 
-An AI assistant wrote an [analysis and two passing tests](Edge-Denominator-Audit.ipynb). The program counted completed jobs. Neither test checked for missing submissions. Here is a smaller version of the same reversal.
+In a synthetic example, our prompt left the denominator implicit. An AI assistant wrote an [analysis and two tests](Edge-Denominator-Audit.ipynb). The program counted only completed jobs. Both tests passed. Once timeouts were confirmed, counting all submissions reversed the ranking.
 
-The [example log](examples/caption/completed.csv) shows A on time for 8 of 8 completed jobs and B for 9 of 10. The figure covers **all submitted jobs**. The [register](examples/caption/register.csv) lists ten per scheduler. A’s two missing IDs, `009` and `010`, appear in the [timeout evidence](examples/caption/timeouts.csv) at the figure’s 100 ms deadline.
+**What works today.** The local CSV command checks a fixed claim that A leads B and two supplied percentages. It assumes unknown outcomes can vary freely. You must verify the source of the register, timing rules and rounding convention. The [planned workflow](EVALUATION.md#freeze-the-inputs) will require recorded approval before returning a verdict.
+
+In this smaller [example log](examples/caption/completed.csv), A finished on time for 8 of 8 completed jobs and B for 9 of 10. The figure covers **all submitted jobs**. The [register](examples/caption/register.csv) lists ten per scheduler. A’s two missing IDs, `009` and `010`, appear in the [timeout evidence](examples/caption/timeouts.csv) at the figure’s 100 ms deadline.
 
 Run this command from the repository root with Python 3.9 or later. Supply the two printed percentages in order, preserving trailing zeros. For your own figures, [check how the plotting tool rounds percentages](#how-percentages-are-rounded) before acting on the report.
 
@@ -467,12 +469,21 @@ python -m http.server 8000 --bind 127.0.0.1 --directory docs
 
 ## Evaluation on unseen records
 
-The prototype runs the public examples. The [study plan](EVALUATION.md) covers four new export readers, protocol approval and tracing claims to source rows. Both scored sets exclude demos, public controls, teaching examples and pilot records.
+The [study plan](EVALUATION.md) covers four new export readers, recorded protocol approval and tracing each claim to source rows and rules. The following checks are planned. Both scored sets exclude demos, public controls, teaching examples and pilot records.
 
-- **[16 new runs, 48 reviews](EVALUATION.md#application-cases).** PTIT plans to run edge jobs, timed machine learning trials, ns-3 packet simulations and SUMO trips on its own equipment. Each format needs two A wins and two B wins. We will analyze each original with two masked copies. One preserves the winner and one leaves A’s lead unresolved. We will report [how often joint checking changes the decision](EVALUATION.md#when-does-the-joint-check-change-the-decision), including zero changes.
-- **[Eight blind cases](EVALUATION.md#blind-challenge).** Two reviewers will record their calculations independently. Each raw input will go through the full workflow. A missed joint conflict, an invalid supporting pair or a false endorsement [blocks release](EVALUATION.md#release-decisions) even if the overall score meets its target.
-- **[Captions from AI-generated programs](EVALUATION.md#keep-generated-captions-separate).** What errors survive a program’s own tests? We plan 56 model calls, eight to generate programs and 48 for direct reviews. Each passing program will process 12 unseen views locally, yielding up to 96 outputs in total. For each prompt, we will use independent labels to measure the share of unsupported claims the verifier flags and the share of supported claims it preserves.
-- **[Two field pilots](EVALUATION.md#field-pilots).** Four researchers have confirmed participation, two per group. Neither pilot has started. Each group will check one AI-assisted caption with the planned timed-trial reader. Spark uses elapsed time from job submission. NetLogo uses simulation steps per scheduled run. Both groups will test success, confirmed miss and unknown outcomes. We will record which input preparation steps each group completes unaided. The separate [usability trial](EVALUATION.md#record-a-user-trial) will count unaided first-attempt passes among all starters, including people who stop early.
+| Check | What will count as evidence? |
+| --- | --- |
+| [16 new runs, 48 reviews](EVALUATION.md#application-cases) | PTIT will generate edge, timed training, ns-3 and SUMO runs. Each format needs two wins per side. One masked copy preserves the winner and another leaves A’s lead unresolved. We will report [decision changes](EVALUATION.md#when-does-the-joint-check-change-the-decision), including zero. |
+| [Eight blind cases](EVALUATION.md#blind-challenge) | Two reviewers will independently check one pair per format from raw files to report. Four captions require revision and four require more evidence. |
+| [Four clean replays](EVALUATION.md#verify-the-readers-and-approval-step) | A second reviewer will use separate data on a clean installation. Each reader must retain a fully supported caption and trace all three claims. These replays stay outside both scored sets. |
+
+**Which errors survive a program’s own tests?** We plan [56 model calls](EVALUATION.md#keep-generated-captions-separate) without retries. Eight will request code and tests with the denominator either explicit or implicit. The other 48 will review fixed captions directly. Each passing program will run locally on 12 unseen views, producing up to 96 outputs across all programs.
+
+For each prompt, we will [compare the same scorable captions](EVALUATION.md#compare-whole-captions) using separate checks, the unique-count rule and the joint check. We will count the conflicts each simpler method missed, how many the joint check caught and any extra false alarms. The [scoring rules](EVALUATION.md#decide-which-outputs-can-be-scored) cover B leading A, ties and missing outputs. We will also report how often the verifier flags unsupported claims and preserves supported ones.
+
+**[Two field pilots](EVALUATION.md#field-pilots).** Two researchers per group have confirmed participation. Neither pilot has started. Each group will check one AI-assisted caption. Spark measures time from job submission. NetLogo counts simulation steps per scheduled run. We will record help with data preparation separately from the [user trial](EVALUATION.md#record-a-user-trial), which tests whether participants can edit a caption, explain a conflict and identify missing evidence without help.
+
+A false guarantee, a missed joint conflict or an invalid supporting pair [blocks version 1.0](EVALUATION.md#release-decisions) even if the aggregate score meets its target.
 
 ## Scope and provenance
 
