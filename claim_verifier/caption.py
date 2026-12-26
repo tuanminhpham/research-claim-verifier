@@ -1,6 +1,5 @@
 """Review 'A leads B' and two printed percentages directly from CSV evidence."""
 
-import argparse
 import csv
 import hashlib
 import io
@@ -9,6 +8,7 @@ from fractions import Fraction
 from pathlib import Path
 
 from . import _milliseconds, audit_counts
+from .cli import AuditParser
 from .inputs import check_register_file, parse_rows
 from .joint import _matching_counts, check_caption
 
@@ -141,7 +141,7 @@ def review_csv(submitted, completed, *, register, rates, deadline, run_id=None,
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = AuditParser(description=__doc__)
     parser.add_argument("submitted", help="Roster CSV with algorithm,request_id")
     parser.add_argument("completed", help="Completion CSV with an additional elapsed_ms column")
     parser.add_argument("--register", required=True, help="Independent register CSV in roster format")
@@ -150,12 +150,9 @@ def main():
                         help="Printed percentages without %% signs. Keep trailing zeros.")
     parser.add_argument("--run-id", help="Enforce this leading run_id in every CSV row")
     parser.add_argument("--timeouts", help="CSV of confirmed misses with deadline_ms")
-    parser.add_argument("--outcome-model", action="append", metavar="MODEL",
+    parser.add_argument("--outcome-model", default="free", metavar="MODEL",
                         help="Protocol assumption (default free). Linked or unknown models withhold the review.")
     args = parser.parse_args()
-    if args.outcome_model and len(args.outcome_model) != 1:
-        parser.error("Supply exactly one outcome model")
-    args.outcome_model = args.outcome_model[0] if args.outcome_model else "free"
     try:
         report = review_csv(**vars(args))
     except (OSError, ValueError, csv.Error) as exc:

@@ -62,6 +62,20 @@ class TestJointCaption(unittest.TestCase):
                     self.assertEqual(result["rate_b"], label)
                     self.assertEqual(result["joint"], label)
 
+    def test_first_denominator_with_two_counts_printing_as_80_point_0(self):
+        # Two identical groups with all outcomes unresolved can show a strict
+        # lead at equal printed rates exactly when two distinct counts fit.
+        for n in range(1, 1203):
+            group = (n, 0, n)
+            # Up to n=1,202 a half-bin spans less than one count, so only
+            # the integers bracketing 0.8*n can print as 80.0%.
+            lo = 4 * n // 5
+            counts = [k for k in (lo, lo + 1) if round(Fraction(100 * k, n), 1) == 80]
+            self.assertEqual(len(counts) == 2, n == 1202, n)
+            result = check_caption(group, group, "80.0", "80.0")
+            self.assertEqual(result["joint"], "some" if len(counts) == 2 else "none", n)
+        self.assertEqual(result["witness"], [962, 961])
+
     def test_ties_round_both_ways_to_even(self):
         # 62.5% rounds down to 62%, while 87.5% rounds up to 88%.
         a, b = (8, 7, 0), (8, 5, 0)

@@ -1,11 +1,12 @@
 """Check a strict lead and two printed percentages against the same outcomes."""
 
-import argparse
 import json
 import re
 from fractions import Fraction
 from itertools import product
 from typing import Optional
+
+from .cli import AuditParser
 
 Group = tuple[int, int, int]  # total, confirmed successes, unresolved outcomes
 Interval = tuple[int, int]  # inclusive success counts
@@ -95,9 +96,8 @@ def check_caption(a: Group, b: Group, a_printed: str, b_printed: str, *,
 
 
 def main():
-    parser = argparse.ArgumentParser(
+    parser = AuditParser(
         description="Replay a Demo 6 caption by exact counts and independent enumeration.",
-        allow_abbrev=False,
     )
     parser.add_argument("--mode", choices=("100", "80", "advanced"), default="100",
                         help="near 100, equal bounds at 80, or unequal groups at 80")

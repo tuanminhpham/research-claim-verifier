@@ -14,6 +14,7 @@ from typing import Optional
 import xml.etree.ElementTree as ET
 
 from . import Bounds, _DECIMAL, audit, compare, verdict
+from .cli import AuditParser
 
 # Scheduled departures, not the (potentially delayed) actual departures.
 _SCHEDULE = {f"0.{i}": 2 * i for i in range(10)}
@@ -129,7 +130,7 @@ def _cutoff(text):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Audit SUMO flow 0 by scheduled group.")
+    parser = AuditParser(description="Audit SUMO flow 0 by scheduled group.")
     parser.add_argument("directory", nargs="?", type=Path,
                         help="optional local directory with the two original SUMO XML files")
     parser.add_argument("--cutoff", type=_cutoff, default=180, help="inclusive simulation second")

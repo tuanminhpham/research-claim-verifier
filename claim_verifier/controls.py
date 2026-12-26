@@ -1,6 +1,5 @@
 """Replay eight matched pairs or compare them with a separate 80.0% pair."""
 
-import argparse
 import json
 import re
 import sys
@@ -9,6 +8,7 @@ from itertools import product
 from math import comb
 from pathlib import Path
 
+from .cli import AuditParser
 from .joint import check_caption
 
 MANIFEST = Path(__file__).resolve().parents[1] / "examples" / "matched-controls.json"
@@ -177,7 +177,7 @@ def _passed(report):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = AuditParser(description=__doc__)
     parser.add_argument("manifest", nargs="?", type=Path)
     parser.add_argument("--advanced", action="store_true",
                         help="compare four checks on the original eight pairs and one new pair")

@@ -1,5 +1,7 @@
 # Research Claim Verifier
 
+An AI assistant wrote an [analysis and two passing tests](Edge-Denominator-Audit.ipynb) that counted only completed jobs. Including all submitted jobs reversed the ranking. This verifier checks a caption against an independent register and outcome logs so an author can **retain supported findings, revise a contradiction or recover missing evidence**.
+
 **Can every part of a figure caption be possible while the whole caption is impossible?**
 
 > A met a higher share of deadlines than B. Both rates rounded to 80.0%.
@@ -76,6 +78,8 @@ Compare the two exports in the [additional pair](examples/advanced-80.json) sepa
 B can have 2,400 or 2,401 successes at 80.0%. Only **(7,998, 2,400)** supports the full caption. That requires all four unknown jobs in A and exactly six of seven in B to be on time. If the omitted miss is confirmed, the claim fails again. Never discard known evidence to make a claim possible.
 
 The grid uses the number of additional on-time jobs in A and B. Select the tile at row 4, column 6 in the four-job export. Its seven assignments differ only in which B job missed. Download the JSON to check the counts, the exact comparison and the next step.
+
+**Does a small study need thousands of runs?** No. You can check the denominator, deadline and missing records at any sample size. For the specific display **80.0%**, the first denominator that admits two distinct success counts under ties-to-even rounding is 1,202. Both 961 and 962 successes then print as 80.0%. The [boundary test](tests/test_joint.py) checks all smaller denominators. The records can narrow the possibilities further. Report the real number of trials, even when there is only one matching count.
 
 ### Near 100%
 
@@ -337,6 +341,18 @@ Claim A > B: INSUFFICIENT_EVIDENCE
 
 Use `--left`, `--right` and `--deadline` to change the comparison. Times are in milliseconds. A completion exactly at the deadline counts as on time. Every timeout must carry the exact audit deadline. If evidence is missing, omit the corresponding row. If a timeout belongs to another deadline, the verifier stops before returning a ranking.
 
+### Use each option once
+
+All five Python commands use [the same argument checks](claim_verifier/cli.py). Write the full option name. A repeated option stops the command with exit status **2**, a diagnostic on standard error and no report on standard output. This applies even to identical values, in either order and when mixing `--name value` with `--name=value` for single values. Supply both percentages together after one `--rates`.
+
+For example, this command intentionally fails before the verifier chooses a case.
+
+```bash
+python -m claim_verifier.joint --mode advanced --unknown 3 --unknown=4
+```
+
+Run the [two cases separately](#reproduce-the-joint-check). With three unknowns the answer is 0 of 1,024 assignments. With four it is 7 of 2,048. The same rule prevents a second `--deadline`, `--run-id` or `--register` from silently changing a CSV review. To diagnose a failed replay, compare the options with the original protocol and remove the duplicate before trying again.
+
 ### How percentages are rounded
 
 The CLI formats completed-only rates and both bounds from exact fractions. It rounds once to the nearest 0.01 percentage point, with ties to even. For 23 successes in 160 jobs, 14.375% displays as **14.38%** in all three places when every job was logged. For 1 in 160, 0.625% displays as **0.62%**. Rankings always use unrounded fractions. The Python `on_time` convenience function still returns floating-point percentages.
@@ -395,7 +411,7 @@ python -m unittest discover -s tests -v
 python tests/replay_notebook.py
 ```
 
-The **91 Python tests** include [source identity checks](tests/test_cli.py), [CSV decisions](tests/test_caption.py), [matched controls](tests/test_controls.py), [run IDs](tests/test_runs.py), [ID types](tests/test_ids.py), [SUMO cutoffs](tests/test_sumo.py) and [audit invariants](tests/test_verifier.py). The [joint tests](tests/test_joint.py) include 9,025 comparisons with independent enumeration, exact rounding boundaries, unequal groups and a shared constraint. The replay script runs the 27 code cells in the four notebooks and checks every output against the stored result.
+The **100 Python tests** include [repeated options on all five commands](tests/test_repeated_options.py), [source identity checks](tests/test_cli.py), [CSV decisions](tests/test_caption.py), [matched controls](tests/test_controls.py), [run IDs](tests/test_runs.py), [ID types](tests/test_ids.py), [SUMO cutoffs](tests/test_sumo.py) and [audit invariants](tests/test_verifier.py). The [joint tests](tests/test_joint.py) include 9,025 comparisons with independent enumeration, exact rounding boundaries, unequal groups and a shared constraint. The replay script runs the 27 code cells in the four notebooks and checks every output against the stored result.
 
 For the exhaustive check, each algorithm receives three jobs. Each job can be on time, late, timed out or unknown. For all **4⁶ = 4,096** inputs a separate reference implementation tries every success/failure assignment for the unknown jobs. The edge notebook checks the ranking. The Python suite and browser demo also check the strict claim. This finite exercise tests the logic on small batches. It does not estimate the frequency of errors in published studies.
 
@@ -413,11 +429,17 @@ To serve the static demo locally, run the command below and open [http://localho
 python -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
+## Evaluation on unseen records
+
+The [evaluation plan](EVALUATION.md) separates the public controls above from 48 planned reviews of 16 new runs and a blind challenge of eight raw input bundles. Each challenge goes through the full workflow from protocol approval to a traceable report. The plan defines [what blocks release](EVALUATION.md#release-decisions) even if aggregate scores meet the study targets.
+
+Two [field pilots](EVALUATION.md#field-pilots) will compare separate and joint checks on Spark training jobs and NetLogo traffic simulations. They will record the author's decision even when the checks agree. Pilot data stay outside both scored sets. The planned [usability trial](EVALUATION.md#record-a-user-trial) scores unaided edits and decisions separately. No pilot or held-out results are reported here.
+
 ## Scope and provenance
 
 All six browser examples use teaching data. The joint example generates its groups from the selected settings. Each download includes a replay URL, a demo revision (`rcv-demo-7` for examples 4 and 6 and `rcv-demo-5` for the other four), a run identifier and SHA-256 checksums of the relevant example files. The SUMO digest covers the embedded fixture in `docs/cases.js`. The joint digest covers the generator in `docs/joint.js`. The SUMO report links to the upstream files at a fixed commit. For examples without a run column, the run identifier labels the fixture. Only the swapped-run example checks per-row run tags. The live site can change, so keep the JSON and the repository revision with your results.
 
-Run the [edge](Edge-Denominator-Audit.ipynb), [SUMO](ANET_Claim_Audit_SUMO.ipynb), [joint caption](Joint-Caption-Consistency.ipynb) and [CSV review](CSV-to-Caption.ipynb) notebooks from the same checkout. Record the revision with `git rev-parse HEAD`. See the [evaluation protocol](EVALUATION.md) for how to separate worked examples from unseen cases and record false alarms, missed conflicts and partial corrections.
+Run the [edge](Edge-Denominator-Audit.ipynb), [SUMO](ANET_Claim_Audit_SUMO.ipynb), [joint caption](Joint-Caption-Consistency.ipynb) and [CSV review](CSV-to-Caption.ipynb) notebooks from the same checkout. Record the revision with `git rev-parse HEAD`.
 
 The [Python verifier](claim_verifier/) checks a supplied roster and evidence. A researcher must establish the population, identifiers, deadline and observation window independently. The register check detects missing or extra IDs. It is required for the CSV caption review and optional in the general audit. Two lists copied from one incomplete log could still agree. Matching run IDs cannot detect files that have been mislabeled. The verifier cannot establish source independence or verify the origin of a recorded deadline.
 

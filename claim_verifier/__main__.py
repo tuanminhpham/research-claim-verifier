@@ -1,11 +1,11 @@
 """Run a local audit of a strict pairwise claim using CSV evidence."""
 
-import argparse
 import csv
 from collections import Counter
 from fractions import Fraction
 
 from . import _completion_rates, audit, compare, verdict
+from .cli import AuditParser
 from .inputs import check_register_file, read_rows
 
 KEYS = ["algorithm", "request_id"]
@@ -18,7 +18,7 @@ def format_percent(rate: Fraction) -> str:
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = AuditParser(description=__doc__)
     parser.add_argument("submitted", help="CSV with algorithm,request_id")
     parser.add_argument("completed", help="CSV with algorithm,request_id,elapsed_ms")
     parser.add_argument("--timeouts",
